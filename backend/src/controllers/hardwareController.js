@@ -274,17 +274,14 @@ const claimDevice = async (req, res, next) => {
       });
     }
 
-    // Verify claim code
+    // Verify claim code — no claimCodeHash means the claim is refused
     let isCodeValid = false;
     if (node.claimCodeHash) {
       isCodeValid = await verifyClaimCode(claimCode, node.claimCodeHash);
     } else {
-      // Prototype default fallback: if claimCodeHash not pre-set, accept standard prototype code format
-      const defaultClaimCode = `CLAIM-${normalizedNodeId.slice(-6)}`;
-      isCodeValid =
-        claimCode.trim().toUpperCase() === defaultClaimCode ||
-        claimCode.trim().toUpperCase() === `KEY_${normalizedNodeId}_SECURE` ||
-        claimCode.trim().toUpperCase() === 'JAL-2026-CLAIM';
+      return res.status(401).json({
+        error: 'This device has no claim code configured. Contact the administrator.'
+      });
     }
 
     if (!isCodeValid) {
@@ -472,10 +469,27 @@ const getBlynkStatus = async (req, res, next) => {
  */
 const blynkWebhook = async (req, res, next) => {
   try {
-    const { nodeId, pH, turbidity, tds, temperature, token } = req.body;
+    // 1.2 Authenticate the Blynk webhook via shared secret header
+    const crypto = require('crypto');
+    const secret = process.env.BLYNK_WEBHOOK_SECRET || '';
+    const given = String(req.headers['x-webhook-secret'] || '');
+    const ok =
+      secret &&
+      given.length === secret.length &&
+      crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+    if (!ok) return res.status(401).json({ error: 'Unauthorized' });
+
+    const { nodeId, pH, turbidity, tds, temperature } = req.body;
 
     if (!nodeId || typeof nodeId !== 'string') {
       return res.status(400).json({ error: 'Node ID is required in webhook payload' });
+    }
+
+    // Reject non-finite sensor values
+    for (const [field, val] of [['pH', pH], ['turbidity', turbidity], ['tds', tds], ['temperature', temperature]]) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) {
+        return res.status(400).json({ error: `Invalid ${field}: must be a finite number` });
+      }
     }
 
     const normalizedNodeId = nodeId.trim().toUpperCase();

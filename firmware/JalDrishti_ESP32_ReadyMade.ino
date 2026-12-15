@@ -41,9 +41,10 @@
 
 // --- Default Configuration ---
 #define FACTORY_NODE_ID        "NODE-01-INDORE-WARD12"
-#define FACTORY_CLAIM_CODE     "CLAIM-WARD12"
+#define FACTORY_CLAIM_CODE     "CLAIM-PLACEHOLDER-SEE-DEVICE-LABEL"
 #define BACKEND_INGEST_URL     "http://192.168.1.100:5000/api/sensor/readings"
-#define DEVICE_KEY_SECRET      "KEY_NODE-01-INDORE-WARD12_SECURE"
+// DEVICE_KEY_SECRET is provisioned at factory and stored in NVS — never hardcoded here.
+// The device reads it from NVS key "device_key" at startup.
 #define TELEMETRY_INTERVAL_MS  30000 // Sample & transmit every 30 seconds
 
 // --- Global Objects ---
@@ -57,7 +58,7 @@ DallasTemperature tempSensors(&oneWire);
 String wifiSsid = "";
 String wifiPassword = "";
 String nodeId = FACTORY_NODE_ID;
-String deviceKey = DEVICE_KEY_SECRET;
+String deviceKey = ""; // Read from NVS at startup — never a compile-time constant
 bool isProvisioned = false;
 unsigned long lastTransmitTime = 0;
 
@@ -229,6 +230,7 @@ void setup() {
   preferences.begin("jaldrishti", true);
   wifiSsid = preferences.getString("ssid", "");
   wifiPassword = preferences.getString("pass", "");
+  deviceKey = preferences.getString("device_key", ""); // Provisioned at factory, never hardcoded
   preferences.end();
 
   if (wifiSsid.length() > 0) {

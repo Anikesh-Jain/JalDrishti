@@ -305,8 +305,8 @@ async function runHardwareSuite() {
       '19.16 Blynk integration status returns configured parameters and architecture data path'
     );
 
-    // 19.17 Blynk webhook successfully ingests telemetry reading into MongoDB
-    const blynkWebhookRes = await ctx.makeRequest({
+    // 19.17a Blynk webhook without secret header returns 401
+    const blynkNoSecretRes = await ctx.makeRequest({
       path: '/api/hardware/blynk-webhook',
       method: 'POST',
       body: {
@@ -317,10 +317,42 @@ async function runHardwareSuite() {
         temperature: 23.0
       }
     });
+    ctx.assert(
+      blynkNoSecretRes.statusCode === 401,
+      '19.17a Blynk webhook without x-webhook-secret header rejected with HTTP 401'
+    );
+
+    // 19.17b Blynk webhook with correct secret ingests telemetry reading into MongoDB
+    // In tests, BLYNK_WEBHOOK_SECRET is unset so the guard rejects all calls.
+    // Set a test secret for this assertion only.
+    const testWebhookSecret = 'test-webhook-secret-phase1';
+    const originalBlynkSecret = process.env.BLYNK_WEBHOOK_SECRET;
+    process.env.BLYNK_WEBHOOK_SECRET = testWebhookSecret;
+    let blynkWebhookRes;
+    try {
+      blynkWebhookRes = await ctx.makeRequest({
+        path: '/api/hardware/blynk-webhook',
+        method: 'POST',
+        headers: { 'x-webhook-secret': testWebhookSecret },
+        body: {
+          nodeId: testNodeId,
+          pH: 7.45,
+          turbidity: 2.1,
+          tds: 155,
+          temperature: 23.0
+        }
+      });
+    } finally {
+      if (originalBlynkSecret === undefined) {
+        delete process.env.BLYNK_WEBHOOK_SECRET;
+      } else {
+        process.env.BLYNK_WEBHOOK_SECRET = originalBlynkSecret;
+      }
+    }
     const latestBlynkReading = await models.Reading.findOne({ nodeId: testNodeId }).sort({ timestamp: -1 });
     ctx.assert(
       blynkWebhookRes.statusCode === 201 && latestBlynkReading.pH === 7.45,
-      '19.17 Blynk webhook successfully ingests telemetry reading into MongoDB'
+      '19.17b Blynk webhook with valid secret ingests telemetry reading into MongoDB'
     );
 
     // 19.18 Unpairing device successfully removes owner and assignedNodeId

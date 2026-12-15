@@ -2,11 +2,19 @@ const path = require('path');
 const dotenv = require(path.resolve(__dirname, '../backend/node_modules/dotenv'));
 const mongoose = require(path.resolve(__dirname, '../backend/node_modules/mongoose'));
 const bcrypt = require(path.resolve(__dirname, '../backend/node_modules/bcryptjs'));
+const crypto = require('crypto');
 
 // Load environment variables from backend/.env
 dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });
 
+// 1.5 Require INITIAL_ADMIN_PASSWORD from environment — never use a default
+if (!process.env.INITIAL_ADMIN_PASSWORD) {
+  console.error('[JalDrishti Seeder] FATAL: INITIAL_ADMIN_PASSWORD environment variable is not set. Aborting.');
+  process.exit(1);
+}
+
 const { SensorNode, Threshold, User, Reading, Alert } = require('../backend/src/models');
+const { hashDeviceKey, hashClaimCode } = require('../backend/src/utils/deviceKey');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/jaldrishti';
 
@@ -23,54 +31,59 @@ const PROVISIONAL_DEFAULT_THRESHOLDS = [
 ];
 
 /**
- * Prototype SensorNode metadata matching the 4 Indore monitoring stations
+ * Prototype SensorNode metadata matching the 4 Indore monitoring stations.
+ * Device keys are generated fresh at seed time and hashed — never stored in plaintext.
  */
 const PROTOTYPE_SENSOR_NODES = [
   {
     nodeId: 'NODE-01-INDORE-WARD12',
-    name: 'Station 1 — Bilawali Lake Intake (Indore)',
+    name: 'Station 1: Ward 12 supply point (Bilawali Lake Intake)',
     location: {
       latitude: 22.6841,
       longitude: 75.8672,
       address: 'Bilawali Lake Water Supply Line, Ward 12, Indore, MP'
     },
-    deviceKeyHash: 'dev_device_key_hash_ward12',
+    deviceKeyHash: hashDeviceKey(crypto.randomBytes(24).toString('hex')),
+    claimCodeHash: hashClaimCode(crypto.randomBytes(16).toString('hex')),
     status: 'Online',
     lastSeen: new Date()
   },
   {
     nodeId: 'NODE-02-PIPLIYAPALA',
-    name: 'Station 2 — Pipliyapala Regional Lake',
+    name: 'Station 2: Pipliyapala supply point',
     location: {
       latitude: 22.6896,
       longitude: 75.8458,
       address: 'Pipliyapala Regional Lake Intake, Indore, MP'
     },
-    deviceKeyHash: 'dev_device_key_hash_pipliyapala',
+    deviceKeyHash: hashDeviceKey(crypto.randomBytes(24).toString('hex')),
+    claimCodeHash: hashClaimCode(crypto.randomBytes(16).toString('hex')),
     status: 'Online',
     lastSeen: new Date(Date.now() - 5 * 60000)
   },
   {
     nodeId: 'NODE-03-KHAN-RIVER-DIV',
-    name: 'Station 3 — Khan River Diversion Canal',
+    name: 'Station 3: Khan River area supply point',
     location: {
       latitude: 22.7625,
       longitude: 75.8412,
       address: 'Sanwer Road Industrial Area Diversion, Indore, MP'
     },
-    deviceKeyHash: 'dev_device_key_hash_khan_div',
+    deviceKeyHash: hashDeviceKey(crypto.randomBytes(24).toString('hex')),
+    claimCodeHash: hashClaimCode(crypto.randomBytes(16).toString('hex')),
     status: 'Online',
     lastSeen: new Date(Date.now() - 2 * 60000)
   },
   {
     nodeId: 'NODE-04-SIRPUR-WETLAND',
-    name: 'Station 4 — Sirpur Ramsar Wetland',
+    name: 'Station 4: Sirpur Wetland supply point',
     location: {
       latitude: 22.6989,
       longitude: 75.8184,
       address: 'Sirpur Bird Sanctuary Reservoir, Dhar Road, Indore, MP'
     },
-    deviceKeyHash: 'dev_device_key_hash_sirpur',
+    deviceKeyHash: hashDeviceKey(crypto.randomBytes(24).toString('hex')),
+    claimCodeHash: hashClaimCode(crypto.randomBytes(16).toString('hex')),
     status: 'Online',
     lastSeen: new Date(Date.now() - 8 * 60000)
   }
@@ -79,7 +92,9 @@ const PROTOTYPE_SENSOR_NODES = [
 const PROTOTYPE_SENSOR_NODE = PROTOTYPE_SENSOR_NODES[0];
 
 /**
- * Initial Administrator & Citizen User Accounts with Secure Passwords
+ * Initial Administrator & Citizen User Accounts.
+ * Admin password is read from INITIAL_ADMIN_PASSWORD (required).
+ * Citizen accounts receive random passwords — they must use forgot-password to gain access.
  */
 const INITIAL_USERS = [
   {
@@ -89,7 +104,7 @@ const INITIAL_USERS = [
     phone: '+919876543210',
     organization: 'Municipal Water Board',
     status: 'Active',
-    password: process.env.INITIAL_ADMIN_PASSWORD || 'Admin@JalDrishti2026!'
+    password: process.env.INITIAL_ADMIN_PASSWORD
   },
   {
     name: 'Akshat Jain',
@@ -98,7 +113,7 @@ const INITIAL_USERS = [
     phone: '+919812345678',
     organization: 'Ward 12 Resident Association',
     status: 'Active',
-    password: 'Citizen@JalDrishti2026!'
+    password: crypto.randomBytes(20).toString('hex')
   },
   {
     name: 'Rahul Verma',
@@ -107,7 +122,7 @@ const INITIAL_USERS = [
     phone: '+919823456789',
     organization: 'Community Health Volunteer',
     status: 'Active',
-    password: 'Citizen@JalDrishti2026!'
+    password: crypto.randomBytes(20).toString('hex')
   },
   {
     name: 'Neha Singh',
@@ -116,7 +131,7 @@ const INITIAL_USERS = [
     phone: '+919834567890',
     organization: 'Indore Civic Forum',
     status: 'Inactive',
-    password: 'Citizen@JalDrishti2026!'
+    password: crypto.randomBytes(20).toString('hex')
   },
   {
     name: 'Vikram Patel',
@@ -125,7 +140,7 @@ const INITIAL_USERS = [
     phone: '+919845678901',
     organization: 'Local Resident',
     status: 'Active',
-    password: 'Citizen@JalDrishti2026!'
+    password: crypto.randomBytes(20).toString('hex')
   }
 ];
 

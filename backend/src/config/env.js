@@ -43,10 +43,10 @@ const env = {
   isDevelopment: process.env.NODE_ENV !== 'production'
 };
 
-// Security validation: verify essential configuration without printing secrets
+// Security validation: throw hard in production, warn in development
 if (env.isProduction) {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'jaldrishti_default_dev_secret_key_2026') {
-    console.warn('[SECURITY WARNING] Production environment detected with insecure/default JWT_SECRET!');
+    throw new Error('[FATAL] JWT_SECRET is missing or uses the insecure default. Set a strong secret in production.');
   }
 }
 

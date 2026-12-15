@@ -36,15 +36,14 @@ const register = async (req, res) => {
       });
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({
-        error: 'Password must be at least 6 characters long'
+        error: 'Password must be at least 8 characters long'
       });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Check for existing account
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(409).json({
@@ -407,56 +406,9 @@ const updateProfile = async (req, res) => {
 };
 
 /**
- * Fast-track demo login endpoint for academic evaluation
- * POST /api/auth/demo-login
- * Body: { role: 'Admin' | 'Citizen' }
+ * Fast-track demo login endpoint — REMOVED (Phase 1 security hardening).
+ * POST /api/auth/demo-login no longer exists.
  */
-const demoLogin = async (req, res) => {
-  try {
-    const { role } = req.body || {};
-    const targetRole = role === 'Admin' ? 'Admin' : 'Citizen';
-    const user = targetRole === 'Admin'
-      ? (await User.findOne({ email: 'admin@jaldrishti.org' })) || (await User.findOne({ role: 'Admin' }))
-      : await User.findOne({ role: 'Citizen' });
-
-    if (!user) {
-      return res.status(404).json({
-        error: `Demo user for role ${targetRole} not found in database`
-      });
-    }
-
-    user.lastLogin = new Date();
-    await user.save();
-
-    const token = generateToken({
-      userId: user._id.toString(),
-      role: user.role
-    });
-
-    return res.status(200).json({
-      message: `${targetRole} demo authentication successful`,
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        status: user.status,
-        lastLogin: user.lastLogin,
-        organization: user.organization,
-        avatar: user.avatar,
-        hardwareOnboarding: user.hardwareOnboarding,
-        assignedNodeId: user.assignedNodeId
-      },
-      token
-    });
-  } catch (error) {
-    console.error('[AuthController DemoLogin Error]:', error.message);
-    return res.status(500).json({
-      error: 'An error occurred during demo login. Please try again.'
-    });
-  }
-};
 
 /**
  * Request a password reset link
@@ -522,9 +474,9 @@ const resetPassword = async (req, res) => {
       });
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({
-        error: 'Password must be at least 6 characters long'
+        error: 'Password must be at least 8 characters long'
       });
     }
 
@@ -616,7 +568,6 @@ const updateOnboarding = async (req, res) => {
 module.exports = {
   register,
   login,
-  demoLogin,
   googleAuth,
   getMe,
   updateProfile,

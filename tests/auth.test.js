@@ -151,11 +151,11 @@ async function runAuthSuite() {
     }, {
       name: 'Short Pass',
       email: `short_${suffix}@example.com`,
-      password: '123'
+      password: 'abc123'  // 6 chars — now below minimum of 8
     });
     ctx.assert(
       shortPassRes.statusCode === 400,
-      '1.11 Registration with short password (<6 chars) rejected with HTTP 400'
+      '1.11 Registration with short password (<8 chars) rejected with HTTP 400'
     );
 
     // 1.12 GET /api/auth/me with valid JWT
@@ -240,7 +240,7 @@ async function runAuthSuite() {
       '1.18 PUT /api/auth/profile updates profile and strictly blocks privilege escalation to Admin'
     );
 
-    // 1.19 Demo Login accounts verification
+    // 1.19 Demo login route removed — POST /api/auth/demo-login returns 404
     const adminDemoRes = await ctx.makeRequest({
       path: '/api/auth/demo-login',
       method: 'POST'
@@ -250,9 +250,8 @@ async function runAuthSuite() {
       method: 'POST'
     }, { role: 'Citizen' });
     ctx.assert(
-      adminDemoRes.statusCode === 200 && adminDemoRes.body?.token &&
-      citizenDemoRes.statusCode === 200 && citizenDemoRes.body?.token,
-      '1.19 Demo logins succeed for Admin and Citizen roles with signed JWTs'
+      adminDemoRes.statusCode === 404 && citizenDemoRes.statusCode === 404,
+      '1.19 POST /api/auth/demo-login returns 404 (route removed in Phase 1 security hardening)'
     );
 
     // 1.20 Forgot Password input validation & neutral response
@@ -392,13 +391,7 @@ async function runAuthSuite() {
         method: 'POST'
       }, { credential: 'mock_verified_admin_google_token' });
 
-      const adminTestCheck = googleAdminRes.body?.token
-        ? await ctx.makeRequest({
-            path: '/api/auth/admin-test',
-            headers: { Authorization: `Bearer ${googleAdminRes.body.token}` }
-          })
-        : { statusCode: 0 };
-
+      // /api/auth/admin-test was removed in Phase 1; verify Admin role via /api/users instead
       const adminUsersCheck = googleAdminRes.body?.token
         ? await ctx.makeRequest({
             path: '/api/users',
@@ -410,7 +403,6 @@ async function runAuthSuite() {
         preExistingAdmin &&
         googleAdminRes.statusCode === 200 &&
         googleAdminRes.body?.user?.role === 'Admin' &&
-        adminTestCheck.statusCode === 200 &&
         adminUsersCheck.statusCode === 200,
         '1.24 Verified Google account matching ADMIN_EMAIL is recognized as Admin and authorized for admin APIs'
       );
@@ -424,13 +416,7 @@ async function runAuthSuite() {
         role: 'Admin' // Frontend tampering attempt must be ignored
       });
 
-      const citizenBlockedAdminTest = googleCitizenRes.body?.token
-        ? await ctx.makeRequest({
-            path: '/api/auth/admin-test',
-            headers: { Authorization: `Bearer ${googleCitizenRes.body.token}` }
-          })
-        : { statusCode: 0 };
-
+      // /api/auth/admin-test was removed in Phase 1; a Citizen token is blocked by /api/users (403)
       const citizenBlockedUsers = googleCitizenRes.body?.token
         ? await ctx.makeRequest({
             path: '/api/users',
@@ -441,7 +427,6 @@ async function runAuthSuite() {
       ctx.assert(
         googleCitizenRes.statusCode === 200 &&
         googleCitizenRes.body?.user?.role === 'Citizen' &&
-        citizenBlockedAdminTest.statusCode === 403 &&
         citizenBlockedUsers.statusCode === 403,
         '1.25 Normal Google account receives Citizen role (ignores frontend role tampering) and gets HTTP 403 on admin APIs'
       );

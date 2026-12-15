@@ -46,12 +46,6 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    // Allow Vercel preview and canonical deployments when a vercel.app origin is configured
-    const hasVercelConfigured = Array.from(allowedOriginsSet).some((o) => o.includes('.vercel.app'));
-    if (hasVercelConfigured && normalizedOrigin.endsWith('.vercel.app')) {
-      return callback(null, true);
-    }
-
     return callback(new Error('CORS policy: Access denied for this origin.'));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

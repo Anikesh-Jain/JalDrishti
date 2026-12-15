@@ -14,42 +14,28 @@ function hashDeviceKey(rawKey) {
 }
 
 /**
- * Verify a raw device key against a stored hash or pre-hashed token.
- * Supports:
- * - SHA-256 hex hashes
- * - bcrypt hashes ($2a$, $2b$)
- * - Direct constant-time string comparison for development seeds
+ * Verify a raw device key against a stored hash using constant-time comparison.
+ * Supports bcrypt hashes ($2a$/$2b$) and SHA-256 hex hashes.
  *
  * @param {string} rawKey
  * @param {string} storedHash
  * @returns {Promise<boolean>}
  */
 async function verifyDeviceKey(rawKey, storedHash) {
-  if (!rawKey || !storedHash || typeof rawKey !== 'string' || typeof storedHash !== 'string') {
+  if (typeof rawKey !== 'string' || typeof storedHash !== 'string' || !rawKey || !storedHash) {
     return false;
   }
+  const key = rawKey.trim();
 
-  const cleanKey = rawKey.trim();
-
-  // 1. Check bcrypt hash
-  if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$')) {
-    return await bcrypt.compare(cleanKey, storedHash);
+  // 1. bcrypt hash
+  if (/^\$2[ab]\$/.test(storedHash)) {
+    return bcrypt.compare(key, storedHash);
   }
 
-  // 2. Check SHA-256 hash
-  const sha256Hash = crypto.createHash('sha256').update(cleanKey).digest('hex');
-  if (crypto.timingSafeEqual(Buffer.from(sha256Hash), Buffer.from(sha256Hash))) {
-    if (sha256Hash === storedHash) {
-      return true;
-    }
-  }
-
-  // 3. Fallback for mock/seed literal string in development
-  if (cleanKey === storedHash) {
-    return true;
-  }
-
-  return false;
+  // 2. SHA-256 hex hash — constant-time compare
+  const a = Buffer.from(crypto.createHash('sha256').update(key).digest('hex'));
+  const b = Buffer.from(storedHash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 /**

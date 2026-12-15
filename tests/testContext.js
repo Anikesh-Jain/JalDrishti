@@ -92,7 +92,7 @@ class TestContext {
         ]);
       }
 
-      // Ensure initial admin user exists in test database for demo-login tests
+      // Ensure an admin user exists in the test database for auth and RBAC tests
       const adminCount = await models.User.countDocuments({ role: 'Admin' });
       if (adminCount === 0) {
         const passHash = await bcrypt.hash('Admin@JalDrishti2026!', 10);
