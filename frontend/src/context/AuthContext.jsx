@@ -94,23 +94,6 @@ export function AuthProvider({ children }) {
   }, [clearSessionScopedState]);
 
   /**
-   * Fast-track demo login for evaluation
-   * Calls POST /api/auth/demo-login
-   */
-  const demoLogin = useCallback(async (role) => {
-    const response = await api.auth.demoLogin(role);
-    if (response && response.token && response.user) {
-      clearSessionScopedState();
-      setAuthToken(response.token);
-      setToken(response.token);
-      setUser(response.user);
-      return response;
-    }
-    throw new Error('Demo authentication succeeded but invalid response structure received');
-  }, [clearSessionScopedState]);
-
-
-  /**
    * Register a new Citizen account
    * Calls POST /api/auth/register
    * Role is strictly assigned server-side as 'Citizen'
@@ -236,7 +219,6 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user && token),
     isLoading,
     login,
-    demoLogin,
     register,
     googleLogin,
     updateProfile,

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
-import { DEMO_STATIONS } from '../../utils/demoData';
 
 /**
  * JalDrishti Phase 21: ReportFilters Component
@@ -22,16 +21,10 @@ export default function ReportFilters({
     let mounted = true;
     api.sensor.getNodes()
       .then((res) => {
-        if (mounted && res?.data && Array.isArray(res.data) && res.data.length > 0) {
-          setNodes(res.data);
-        } else if (mounted) {
-          setNodes(DEMO_STATIONS);
-        }
+        if (mounted) setNodes(Array.isArray(res?.data) ? res.data : []);
       })
       .catch(() => {
-        if (mounted) {
-          setNodes(DEMO_STATIONS);
-        }
+        if (mounted) setNodes([]);
       });
     return () => {
       mounted = false;
@@ -62,7 +55,7 @@ export default function ReportFilters({
               <option value="6h">Last 6 Hours</option>
               <option value="24h">Last 24 Hours</option>
               <option value="7d">Last 7 Days</option>
-              {!isReadings && <option value="30d">Last 30 Days</option>}
+              <option value="30d">Last 30 Days</option>
               {!isReadings && <option value="all">All Available</option>}
             </select>
           </div>

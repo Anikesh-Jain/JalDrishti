@@ -3,65 +3,34 @@ import { useAuth } from '../../context/AuthContext';
 import CitizenLayout from '../../layouts/CitizenLayout';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import DemoBadge from '../../components/common/DemoBadge';
 import LoadingState from '../../components/feedback/LoadingState';
 import api from '../../services/api';
 import { ImageIcon, CheckCircleIcon, XCircleIcon } from '../../components/common/Icons';
-import { DEMO_IMAGE_SCREENINGS } from '../../utils/demoData';
 
 /**
- * JalDrishti AI Water Image Screening Page (REM-07 / Reference Image Row 3 Left)
- *
- * Implements:
- * - Header: "Image Screening / AI-powered water quality image analysis"
- * - Left column: Upload box with drag-and-drop, format specs, and upload action
- * - Right column: Analysis Result card:
- *   - Preview thumbnail
- *   - Status badge (Safe/Caution/Unsafe)
- *   - Confidence score percentage
- *   - Checklist of visual criteria
- *   - Mandatory statutory advisory disclaimer
- * - Screening history log below with calibrated demo fallback
+ * AI water image screening page.
+ * No fabricated results: the analysis card and history only populate after a
+ * real upload has been screened by the backend provider.
  */
 export default function CitizenImageScreeningPage() {
   const { user } = useAuth();
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
-  const [result, setResult] = useState({
-    status: 'Safe',
-    confidence: 96,
-    assessment: 'Water sample exhibits high optical clarity with no observable suspended colloidal matter or chemical discoloration.',
-    isWaterImage: true,
-    checklist: [
-      { text: 'No visible contamination', pass: true },
-      { text: 'Clear optical profile', pass: true },
-      { text: 'Suitable for laboratory verification', pass: true }
-    ],
-    advisory: 'Advisory only. Visual analysis cannot confirm water is safe for drinking. For statutory confirmation, laboratory or sensor testing is required.',
-    preview: '/images/sample-water.jpg'
-  });
-  const [history, setHistory] = useState(DEMO_IMAGE_SCREENINGS);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
-  const [isDemoHistory, setIsDemoHistory] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     async function loadScreeningHistory() {
       try {
         const res = await api.imageScreening.getHistory();
-        if (mounted && res?.data?.records && res.data.records.length > 0) {
-          setHistory(res.data.records);
-          setIsDemoHistory(false);
-        } else if (mounted) {
-          setHistory(DEMO_IMAGE_SCREENINGS);
-          setIsDemoHistory(true);
+        if (mounted) {
+          setHistory(Array.isArray(res?.data?.records) ? res.data.records : []);
         }
       } catch {
-        if (mounted) {
-          setHistory(DEMO_IMAGE_SCREENINGS);
-          setIsDemoHistory(true);
-        }
+        if (mounted) setHistory([]);
       } finally {
         if (mounted) setLoadingHistory(false);
       }
@@ -214,8 +183,9 @@ export default function CitizenImageScreeningPage() {
               <p className="text-xs text-slate-500 mt-0.5">Automated screening classification</p>
             </div>
 
-            {/* Result Content */}
-            <div className="my-4 space-y-4">
+            {/* Result Content — only after a real upload has been screened */}
+            {result ? (
+              <div className="my-4 space-y-4">
               <div className="flex items-start gap-4">
                 {/* Thumbnail Preview */}
                 <div className="w-24 h-24 rounded-2xl overflow-hidden border border-slate-200 shadow-xs shrink-0 bg-slate-100">
@@ -266,14 +236,19 @@ export default function CitizenImageScreeningPage() {
                   </div>
                 ))}
               </div>
-            </div>
 
-            {/* Disclaimer note matching reference UI exactly */}
-            <div className="pt-3 border-t border-slate-100">
-              <p className="text-[11px] text-slate-500 italic leading-relaxed">
-                This is an AI analysis result. Please verify with laboratory testing.
-              </p>
+              {/* Disclaimer note */}
+              <div className="pt-3 border-t border-slate-100">
+                <p className="text-[11px] text-slate-500 italic leading-relaxed">
+                  This is an AI analysis result. Please verify with laboratory testing.
+                </p>
+              </div>
             </div>
+            ) : (
+              <div className="my-8 py-10 text-center text-xs text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                No screening yet. Upload an image above to record your first sample and see the result here.
+              </div>
+            )}
           </div>
         </div>
 
@@ -281,7 +256,6 @@ export default function CitizenImageScreeningPage() {
         <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-card">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-base font-bold text-slate-900">Historical Screening Log</h3>
-            {isDemoHistory && <DemoBadge text="Simulated Log" />}
           </div>
           {loadingHistory ? (
             <div className="py-8 flex justify-center">

@@ -6,7 +6,7 @@ import CitizenLayout from '../../layouts/CitizenLayout';
 import PageHeader from '../../components/layout/PageHeader';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import DemoBadge from '../../components/common/DemoBadge';
+import SourceChip from '../../components/common/SourceChip';
 import { ReportCard } from '../../components/reports';
 
 /**
@@ -52,7 +52,6 @@ export default function ReportsPage() {
 
   const isAdmin = user?.role === 'Admin';
   const Layout = isAdmin ? AdminLayout : CitizenLayout;
-  const isDemo = readingsData[0]?.isDemo || alertsData[0]?.isDemo;
 
   return (
     <Layout>
@@ -65,7 +64,7 @@ export default function ReportsPage() {
             <Badge variant="info" size="sm">
               Tabular Export (FR-16)
             </Badge>
-            {isDemo && <DemoBadge text="Simulated Dataset" />}
+            <SourceChip source={readingsData[0]?.source} />
           </div>
         }
         actions={
@@ -82,13 +81,7 @@ export default function ReportsPage() {
         }
       />
 
-      {isDemo && (
-        <div className="mt-4">
-          <DemoBadge variant="banner" />
-        </div>
-      )}
-
-      {/* 2. Educational & Prototype Operational Notice */}
+      {/* 2. Export pipeline notice */}
       <div className="my-6 p-4 bg-sky-50 border border-sky-200 rounded-xl flex items-start space-x-3 text-xs text-sky-900">
         <div className="p-1.5 bg-sky-100 rounded-lg text-sky-700 flex-shrink-0 mt-0.5">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

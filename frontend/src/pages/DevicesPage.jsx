@@ -5,8 +5,7 @@ import CitizenLayout from '../layouts/CitizenLayout';
 import PageHeader from '../components/layout/PageHeader';
 import Button from '../components/common/Button';
 import Badge from '../components/common/Badge';
-import DemoBadge from '../components/common/DemoBadge';
-import { DEMO_STATIONS } from '../utils/demoData';
+import SourceChip from '../components/common/SourceChip';
 import api from '../services/api';
 
 /**
@@ -21,8 +20,7 @@ export default function DevicesPage() {
   const isAdmin = user?.role === 'Admin';
   const Layout = isAdmin ? AdminLayout : CitizenLayout;
 
-  const [stations, setStations] = useState(DEMO_STATIONS);
-  const [isDemo, setIsDemo] = useState(true);
+  const [stations, setStations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState('');
@@ -60,16 +58,10 @@ export default function DevicesPage() {
     setError(null);
     try {
       const res = await api.sensor.getNodes();
-      if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
-        setStations(res.data);
-        setIsDemo(false);
-      } else {
-        setStations(DEMO_STATIONS);
-        setIsDemo(true);
-      }
-    } catch (err) {
-      setStations(DEMO_STATIONS);
-      setIsDemo(true);
+      setStations(Array.isArray(res?.data) ? res.data : []);
+    } catch {
+      setStations([]);
+      setError("Couldn't load stations. Retry.");
     } finally {
       setLoading(false);
     }
@@ -207,7 +199,7 @@ export default function DevicesPage() {
         badge={<Badge variant="info" size="sm">Multi-Node Telemetry</Badge>}
         actions={
           <div className="flex items-center gap-2.5">
-            {isDemo && <DemoBadge size="sm" label="Simulated Fleet" />}
+            <SourceChip />
             <Button
               variant="outline"
               size="sm"
@@ -231,15 +223,22 @@ export default function DevicesPage() {
         }
       />
 
-      {/* Demo Data Fallback Notice */}
-      {isDemo && (
-        <div className="my-4">
-          <DemoBadge
-            variant="banner"
-            message="Simulated Station Fleet: Displaying 4 calibrated Indore monitoring nodes. Registered live ESP32-S3 devices will automatically replace simulated stations."
-          />
+      {/* Simulator provenance notice */}
+      <div className="my-6 p-4 bg-sky-50 border border-sky-200 rounded-xl flex items-start space-x-3 text-xs text-sky-900">
+        <div className="p-1.5 bg-sky-100 rounded-lg text-sky-700 shrink-0 mt-0.5">
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
         </div>
-      )}
+        <div className="space-y-1">
+          <p className="font-semibold text-sky-950">Designed hardware architecture</p>
+          <p className="text-sky-800 leading-relaxed">
+            The telemetry ingestion engine (REST <code className="bg-sky-200/60 px-1 py-0.5 rounded font-mono">POST /api/sensor/readings</code>)
+            is designed for the inline ESP32-S3 probe fleet. The current prototype uses a software simulator in place of physical sensors;
+            every reading shown across the app comes from that backend simulator until real devices are registered and claim their keys.
+          </p>
+        </div>
+      </div>
 
       {/* Action Success Banner */}
       {actionSuccess && (
@@ -351,7 +350,6 @@ export default function DevicesPage() {
                 </div>
 
                 <div className="flex items-center gap-3 self-start sm:self-auto">
-                  {isDemo && <DemoBadge size="xs" label="Simulated Node" />}
                   <span
                     className={`px-3 py-1 text-xs font-semibold rounded-full ${
                       st.status === 'Online'

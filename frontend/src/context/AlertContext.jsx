@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
-import { DEMO_ALERTS } from '../utils/demoData';
 
 const AlertContext = createContext(null);
 
@@ -34,31 +33,26 @@ function saveStoredReadIds(user, idSet) {
 
 export function AlertProvider({ children }) {
   const { user } = useAuth();
-  const [alerts, setAlerts] = useState(DEMO_ALERTS);
+  const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [readAlertIds, setReadAlertIds] = useState(() => loadStoredReadIds(user));
-  const [isDemo, setIsDemo] = useState(true);
 
   // Reload read IDs when user switches or logs in/out
   useEffect(() => {
     setReadAlertIds(loadStoredReadIds(user));
   }, [user]);
 
-  // Fetch alerts from backend
+  // Fetch alerts from backend — the browser never invents alert data
   const refreshAlerts = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await api.alerts.getAll({ limit: 100 });
-      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-        setAlerts(res.data);
-        setIsDemo(false);
-      } else {
-        setAlerts(DEMO_ALERTS);
-        setIsDemo(true);
-      }
-    } catch {
-      setAlerts(DEMO_ALERTS);
-      setIsDemo(true);
+      setAlerts(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      setAlerts([]);
+      setError("Couldn't load alerts. Retry.");
     } finally {
       setLoading(false);
     }
@@ -92,26 +86,14 @@ export function AlertProvider({ children }) {
     });
   }, [alerts, user]);
 
-  // Acknowledge an alert (Admin action)
+  // Acknowledge an alert (Admin action, server-authoritative)
   const acknowledgeAlert = useCallback(async (alertId) => {
     if (!alertId) return;
-    try {
-      await api.alerts.acknowledge(alertId);
-    } catch {
-      // Allow seamless local acknowledgment for demo simulated alerts
-      setAlerts((prev) =>
-        prev.map((a) =>
-          (a._id === alertId || a.id === alertId)
-            ? { ...a, status: 'Acknowledged', resolvedAt: new Date().toISOString() }
-            : a
-        )
-      );
-    }
+    await api.alerts.acknowledge(alertId);
     markAlertAsRead(alertId);
     await refreshAlerts();
   }, [markAlertAsRead, refreshAlerts]);
 
-  // Compute unread alert count strictly from real alerts
   const unreadCount = useMemo(() => {
     if (!alerts || alerts.length === 0) return 0;
     return alerts.filter((a) => {
@@ -137,7 +119,7 @@ export function AlertProvider({ children }) {
     unreadCount,
     readAlertIds,
     loading,
-    isDemo,
+    error,
     refreshAlerts,
     markAlertAsRead,
     markAllAlertsAsRead,
@@ -149,7 +131,7 @@ export function AlertProvider({ children }) {
     unreadCount,
     readAlertIds,
     loading,
-    isDemo,
+    error,
     refreshAlerts,
     markAlertAsRead,
     markAllAlertsAsRead,
@@ -173,6 +155,7 @@ export function useAlertContext() {
       unreadCount: 0,
       readAlertIds: new Set(),
       loading: false,
+      error: null,
       refreshAlerts: () => Promise.resolve(),
       markAlertAsRead: () => {},
       markAllAlertsAsRead: () => {},

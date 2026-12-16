@@ -140,7 +140,22 @@ async function request(endpoint, options = {}) {
   }
 }
 
-export const api = {
+const historyQuery = (params = {}) => {
+  const query = new URLSearchParams();
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  if (params.range) query.set('range', params.range);
+  if (params.limit) query.set('limit', params.limit);
+  if (params.nodeId) query.set('nodeId', params.nodeId);
+  return query.toString();
+};
+
+const withHistoryQuery = (path, params) => {
+  const qs = historyQuery(params);
+  return request(`${path}${qs ? `?${qs}` : ''}`);
+};
+
+const api = {
   getBaseUrl: () => BASE_URL,
   getTokenKey: () => TOKEN_KEY,
   setAuthToken,
@@ -155,7 +170,6 @@ export const api = {
   auth: {
     register: (userData) => request('/auth/register', { method: 'POST', body: userData }),
     login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
-    demoLogin: (role) => request('/auth/demo-login', { method: 'POST', body: { role } }),
     google: (credential) => request('/auth/google', { method: 'POST', body: { credential } }),
     getMe: (token) => request('/auth/me', { method: 'GET', token }),
     updateProfile: (data) => request('/auth/profile', { method: 'PUT', body: data }),
@@ -164,6 +178,16 @@ export const api = {
     resetPassword: (data) => request('/auth/reset-password', { method: 'POST', body: data })
   },
 
+
+  // Unauthenticated read-only station overview (home page + dashboards)
+  public: {
+    overview: () => request('/public/overview')
+  },
+
+  // Simulator demo-event controls (Admin only)
+  simulator: {
+    event: (nodeId, type) => request('/simulator/event', { method: 'POST', body: { nodeId, type } })
+  },
 
   // Canonical Admin Overview Endpoints (Read-only data aggregation + Phase 20 settings)
   admin: {
@@ -215,15 +239,7 @@ export const api = {
   citizen: {
     getLatestReading: () => request('/sensor/readings/latest'),
     getActiveAlerts: () => request('/alerts/active'),
-    getHistoricalReadings: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.from) query.set('from', params.from);
-      if (params.to) query.set('to', params.to);
-      if (params.limit) query.set('limit', params.limit);
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/sensor/readings/history${qs ? `?${qs}` : ''}`);
-    },
+    getHistoricalReadings: (params = {}) => withHistoryQuery('/sensor/readings/history', params),
     getNodes: () => request('/sensor/nodes')
   },
 
@@ -276,24 +292,8 @@ export const api = {
     createNode: (data) => request('/sensor/nodes', { method: 'POST', body: data }),
     updateNode: (nodeId, data) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'PATCH', body: data }),
     deleteNode: (nodeId) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'DELETE' }),
-    getHistory: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.from) query.set('from', params.from);
-      if (params.to) query.set('to', params.to);
-      if (params.limit) query.set('limit', params.limit);
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/sensor/readings/history${qs ? `?${qs}` : ''}`);
-    },
-    getHistoricalReadings: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.from) query.set('from', params.from);
-      if (params.to) query.set('to', params.to);
-      if (params.limit) query.set('limit', params.limit);
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/sensor/readings/history${qs ? `?${qs}` : ''}`);
-    }
+    getHistory: (params = {}) => withHistoryQuery('/sensor/readings/history', params),
+    getHistoricalReadings: (params = {}) => withHistoryQuery('/sensor/readings/history', params)
   },
 
   // User Management Endpoints (Admin-only)
@@ -408,3 +408,5 @@ export const api = {
 };
 
 export default api;
+
+export { api };

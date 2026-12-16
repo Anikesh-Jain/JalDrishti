@@ -64,7 +64,7 @@ export function formatReadingsForCsv(readings = []) {
     typeof r.tds === 'number' ? r.tds : (typeof r.TDS === 'number' ? r.TDS : ''),
     typeof r.temperature === 'number' ? r.temperature : (typeof r.Temperature === 'number' ? r.Temperature : ''),
     r.overallStatus || 'Safe',
-    r.isDemo ? 'Simulated (BIS IS 10500)' : 'Physical IoT'
+    r.source === 'device' ? 'Device' : 'Simulator'
   ]);
 
   return {
@@ -90,10 +90,11 @@ export function formatAlertsForCsv(alerts = []) {
     'Threshold Minimum',
     'Threshold Maximum',
     'Status',
+    'Probable Cause',
+    'Confidence',
     'Last Breached At',
     'Resolved At',
-    'Breach Count',
-    'Data Source'
+    'Breach Count'
   ];
 
   const rows = alerts.map((a) => [
@@ -105,10 +106,11 @@ export function formatAlertsForCsv(alerts = []) {
     typeof a.thresholdMinimum === 'number' ? a.thresholdMinimum : (typeof a.thresholdMin === 'number' ? a.thresholdMin : ''),
     typeof a.thresholdMaximum === 'number' ? a.thresholdMaximum : (typeof a.thresholdMax === 'number' ? a.thresholdMax : ''),
     a.status || 'Active',
+    a.probableCause || '',
+    a.confidence || '',
     a.lastBreachedAt ? new Date(a.lastBreachedAt).toISOString() : '',
     a.resolvedAt ? new Date(a.resolvedAt).toISOString() : '',
-    a.breachCount || 1,
-    a.isDemo ? 'Simulated (BIS IS 10500)' : 'Physical IoT'
+    a.breachCount || 1
   ]);
 
   return {
