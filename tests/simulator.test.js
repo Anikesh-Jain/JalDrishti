@@ -14,7 +14,7 @@ async function runSimulatorSuite() {
   await ctx.setup();
 
   const suffix = `sim_${Date.now()}`;
-  let adminUser, adminToken, citizenUser, citizenToken;
+  let adminUser, adminToken, citizenUser, citizenToken, simNode;
 
   try {
     console.log('\n[SUITE 21: SIMULATOR, PUBLIC OVERVIEW & HISTORY AGGREGATION]');

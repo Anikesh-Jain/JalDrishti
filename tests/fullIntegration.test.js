@@ -96,10 +96,11 @@ async function runFullIntegrationSuite() {
     }, {
       nodeId: testNodeId,
       pH: 7.2,
-      turbidity: 2.0,
+      turbidity: 0.6,
       tds: 210,
       temperature: 24.5
     });
+    // Fixture note: turbidity tightened to 0.6 NTU because 2.0 NTU now legitimately maps to Caution
     ctx.assert(safeRes.statusCode === 201, '16.6 Telemetry safe reading ingested');
     if (safeRes.body?.data?.reading?._id) cleanupReadingIds.push(safeRes.body.data.reading._id);
 

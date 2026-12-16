@@ -76,7 +76,7 @@ class ImageScreeningService {
     return {
       available,
       provider: provider.name || 'unknown',
-      model: provider.model || env.AI_SCREENING_MODEL,
+      model: env.AI_SCREENING_MODEL,
       message: available
         ? 'AI Water Image Screening service is online.'
         : 'AI Water Image Screening is currently unavailable. Hosted vision credentials are not configured in this academic environment.'

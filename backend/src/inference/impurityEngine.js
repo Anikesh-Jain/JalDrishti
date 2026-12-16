@@ -38,7 +38,7 @@ function dataQuality(readings) {
   const prev = readings[readings.length - 2];
   if (readings.length >= 20) {
     const w = readings.slice(-20);
-    if (['pH', 'turbidity', 'tds', 'temperature'].every((k) => std(w.map((r) => r[k])) === 0)) return { ok: false, reason: 'All readings are frozen. Possible stuck probe or data feed.' };
+    if (['pH', 'turbidity', 'tds', 'temperature'].every((k) => std(w.map((r) => r[k])) < 1e-9)) return { ok: false, reason: 'All readings are frozen. Possible stuck probe or data feed.' };
   }
   if (prev && Math.abs(cur.pH - prev.pH) > 1.5) return { ok: false, reason: 'pH jumped by more than 1.5 in one reading. Possible probe fault or air bubble.' };
   if (prev && prev.tds > 50 && (cur.tds < prev.tds * 0.3 || cur.tds > prev.tds * 3)) return { ok: false, reason: 'TDS changed more than threefold in one reading. Possible probe fault.' };
@@ -64,7 +64,7 @@ const RULES = [
     parts: [['turbHigh', 0.25, 'turbidity is high'], ['tdsUp', 0.25, 'TDS is above normal'], ['pHMildLow', 0.2, 'pH is slightly acidic'], ['tempHigh', 0.15, 'water is warm'], ['sudden', 0.15, 'the change was fast']],
     test: 'Test for E. coli or coliforms, ammonia and BOD. These four sensors cannot confirm sewage.' },
   { id: 'runoff', label: 'Rain runoff or suspended silt', cap: 0.9,
-    gate: (f) => f.turbHigh > 0.3,
+    gate: (f) => f.turbHigh > 0.3 && f.tdsDown > 0.2,
     parts: [['turbHigh', 0.45, 'turbidity is high'], ['tdsDown', 0.25, 'TDS fell (dilution by rain)'], ['turbSpike', 0.2, 'turbidity rose quickly'], ['pHNormal', 0.1, 'pH is normal']],
     test: 'Check rainfall and inlet condition; let settle and retest.' },
   { id: 'pipe_sediment', label: 'Pipeline sediment or rust disturbed (flushing, supply restart)', cap: 0.75,
@@ -102,4 +102,4 @@ function analyse(readings) {
     summary: hypotheses.length ? `Most likely: ${hypotheses[0].label}.${warm}` : 'No contamination pattern detected.' };
 }
 
-module.exports = { analyse, RULES };
+module.exports = { analyse, RULES, features, dataQuality };

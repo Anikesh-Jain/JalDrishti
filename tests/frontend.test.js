@@ -158,15 +158,22 @@ async function runFrontendSuite() {
       fontViolations.push(path.relative(frontendDir, filePath));
     }
   }
-  const demoBadgeCode = fs.readFileSync(path.join(frontendDir, 'src/components/common/DemoBadge.jsx'), 'utf8');
+  const sourceChipCode = fs.readFileSync(path.join(frontendDir, 'src/components/common/SourceChip.jsx'), 'utf8');
+  const apiClientCode = fs.readFileSync(path.join(frontendDir, 'src/services/api.js'), 'utf8');
   const noMonospaceUiBadges =
-    !demoBadgeCode.includes('font-mono') &&
+    !sourceChipCode.includes('font-mono') &&
     !sidebarCode.includes('font-mono') &&
     !appLayoutCode.includes('font-mono');
+  const honestDataContracts =
+    sourceChipCode.includes('Source: Simulator') &&
+    apiClientCode.includes("overview: () => request('/public/overview')") &&
+    !apiClientCode.includes('demo-login') &&
+    !fs.existsSync(path.join(frontendDir, 'src/utils/demoData.js')) &&
+    !fs.existsSync(path.join(frontendDir, 'src/components/common/DemoBadge.jsx'));
 
   ctx.assert(
-    fontViolations.length === 0 && noMonospaceUiBadges,
-    '15.8 Codebase-wide typography audit: zero banned fonts, zero unloaded weights, and zero monospace UI badges/navigation'
+    fontViolations.length === 0 && noMonospaceUiBadges && honestDataContracts,
+    '15.8 Codebase-wide typography audit plus honest data contracts: zero banned fonts, zero monospace UI badges, one Source chip, public overview wired, demo login and demo dataset removed'
   );
 
   return { suite: ctx.suiteName, passed: ctx.passed, failed: ctx.failed };
