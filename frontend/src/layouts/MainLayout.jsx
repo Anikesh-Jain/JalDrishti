@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import Sidebar from './Sidebar';
 import Header from './Header';
-import Footer from './Footer';
 import HardwareOnboardingModal from '../components/hardware/HardwareOnboardingModal';
+import SourceChip from '../components/common/SourceChip';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -72,8 +72,14 @@ export default function MainLayout({ children }) {
           {children}
         </main>
 
-        {/* Global Footer */}
-        <Footer />
+        {/* Compact one-line in-app footer (the large footer lives on Home only) */}
+        <footer className="border-t border-[#BAE6FD] bg-white/80 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+          <span>© 2026 JalDrishti — CS508 Minor Project · Acropolis Institute of Technology and Research, Indore</span>
+          <span className="flex items-center gap-3">
+            <SourceChip />
+            <span>Screening prototype — confirm advisories with a lab test.</span>
+          </span>
+        </footer>
       </div>
 
       {/* Citizen Hardware Onboarding & Device Setup Modal */}

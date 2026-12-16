@@ -7,12 +7,11 @@ const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
 /**
  * JalDrishti Authentication: LoginPage
- * 
+ *
  * Professional Environmental SaaS UI:
  * - Removed oversized logo above form; branding lives exclusively in AuthLayout header
  * - Restrained glassmorphism card with high-contrast inputs
- * - Zero emojis (clean SVGs for demo evaluation buttons)
- * - 1-Click Admin Demo & Citizen Demo handlers with role-based redirects
+ * - Credential and Google sign-in only; role-based redirects after login
  */
 export default function LoginPage() {
   const { login, googleLogin } = useAuth();

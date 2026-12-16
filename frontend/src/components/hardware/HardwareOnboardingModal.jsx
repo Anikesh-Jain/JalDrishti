@@ -253,7 +253,7 @@ export default function HardwareOnboardingModal({ isOpen, initialStep = 'initial
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            Receiving Live Data
+            Receiving Device Readings
           </span>
         );
       case 'connected but not sending readings':

@@ -5,8 +5,8 @@ import Badge from '../common/Badge';
 /**
  * JalDrishti Phase 16: LiveParameterCard Component
  *
- * Displays a live IoT water quality sensor metric with:
- * - Current telemetry value from real sensor reading
+ * Displays a water quality metric with:
+ * - Current telemetry value from the latest backend reading
  * - Engineering unit (NTU, ppm, °C, etc.)
  * - Authoritative status: Safe, Low (below range), High (above range), or Unknown
  * - Configured permissible threshold range

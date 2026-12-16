@@ -64,7 +64,7 @@ export default function AuthLayout({ children }) {
       {/* 3. Compact Unobtrusive Footer */}
       <footer className="relative z-20 py-4 border-t border-[#BAE6FD] bg-white/85 backdrop-blur-md text-center text-xs text-[#475569]">
         <p>
-          © 2026 JalDrishti — CS506 Minor Project | Acropolis Institute of Technology and Research, Indore
+          © 2026 JalDrishti — CS508 Minor Project | Acropolis Institute of Technology and Research, Indore
         </p>
       </footer>
     </div>

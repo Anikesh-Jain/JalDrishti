@@ -8,7 +8,7 @@ import Badge from '../common/Badge';
  */
 export default function SystemStatusCard({ health, notificationConfig, thresholdsCount }) {
   const isDbConnected = health?.database === 'connected';
-  const smsProvider = notificationConfig?.smsProvider || 'simulated';
+  const smsProvider = notificationConfig?.smsProvider || 'mock';
   const alertsEnabled = notificationConfig?.alertsEnabled ?? true;
 
   const formatUptime = (seconds) => {
@@ -45,7 +45,7 @@ export default function SystemStatusCard({ health, notificationConfig, threshold
               }`}
             />
             <span className="text-sm font-semibold text-slate-800">
-              {isDbConnected ? 'Connected (127.0.0.1)' : 'Disconnected'}
+              {isDbConnected ? 'Connected' : 'Disconnected'}
             </span>
           </div>
         </div>
@@ -80,7 +80,7 @@ export default function SystemStatusCard({ health, notificationConfig, threshold
               {smsProvider} mode
             </span>
             <Badge variant={alertsEnabled ? 'info' : 'caution'} size="sm">
-              {alertsEnabled ? 'Dispatches Active' : 'Muted'}
+              {alertsEnabled ? 'Alerts enabled' : 'Muted'}
             </Badge>
           </div>
         </div>

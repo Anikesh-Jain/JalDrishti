@@ -173,7 +173,7 @@ export default function NotificationSettings({
                 onChange={(e) => setProvider(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-white text-slate-900 border border-slate-300 rounded-lg text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition-colors"
               >
-                <option value="mock">mock (Simulated Gateway Adapter)</option>
+                <option value="mock">mock (offline test adapter)</option>
                 <option value="twilio">twilio (Twilio SMS Service)</option>
               </select>
             </SettingField>

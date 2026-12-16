@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAlertContext } from '../context/AlertContext';
 import api from '../services/api';
 import { MapPinIcon, EyeIcon, ShieldCheckIcon, UsersIcon } from '../components/common/Icons';
+import SourceChip from '../components/common/SourceChip';
 
 /**
  * JalDrishti Authenticated Top Header (REM-06 / DEC-19)
@@ -12,7 +13,7 @@ import { MapPinIcon, EyeIcon, ShieldCheckIcon, UsersIcon } from '../components/c
  * - Search bar: "Search stations, locations..."
  * - Station selector dropdown: "All Stations"
  * - Notification bell with unread badge + popover
- * - Date display & "[● Live Data]" badge
+ * - Date display & data-source chip
  * - User avatar pill with Name, Role badge ("Administrator"/"Citizen"), and functional dropdown
  */
 export default function Header({ onToggleSidebar }) {
@@ -209,13 +210,10 @@ export default function Header({ onToggleSidebar }) {
           )}
         </div>
 
-        {/* Date and Live Data Badge */}
+        {/* Date and data source chip */}
         <div className="hidden xl:flex items-center gap-2 text-xs text-[#475569] font-medium">
           <span className="font-mono text-[11px]">{currentTime || 'Oct 10, 2026  10:27 PM'}</span>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DDF8E8] text-[#15803D] border border-[#A7F3D0] font-medium text-[11px]">
-            <span className="w-2 h-2 rounded-full bg-[#15803D] animate-pulse" />
-            <span>Live Data</span>
-          </div>
+          <SourceChip />
         </div>
 
         {/* Notification Bell Button */}

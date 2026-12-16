@@ -357,7 +357,7 @@ export function Stage4WebAppVisual({ className = 'w-full h-full' }) {
           {/* Live Status Pill */}
           <rect x="190" width="62" height="24" rx="4" fill="#DDF8E8" stroke="#86EFAC" strokeWidth="0.75" />
           <circle cx="199" cy="42" r="2.5" fill="#15803D" />
-          <text x="226" y="45" fill="#15803D" fontSize="6.5" fontWeight="bold" textAnchor="middle" fontFamily="Inter, sans-serif">LIVE DATA</text>
+          <text x="226" y="45" fill="#15803D" fontSize="6.5" fontWeight="bold" textAnchor="middle" fontFamily="Inter, sans-serif">TELEMETRY</text>
         </g>
 
         {/* Mini Parameter Trend Chart */}

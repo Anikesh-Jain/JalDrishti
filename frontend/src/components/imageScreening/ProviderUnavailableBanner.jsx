@@ -22,7 +22,7 @@ export default function ProviderUnavailableBanner({ message }) {
               'Hosted vision provider credentials (GEMINI_API_KEY) are not configured in this deployment. Visual screening cannot be processed at this time.'}
           </p>
           <p className="text-[11px] text-amber-700 pt-1">
-            Note: As per academic system design, fake or simulated AI results are strictly prohibited in the product path. Image upload is temporarily disabled until credentials are configured.
+            Note: Fabricated AI results are prohibited in the product path. Image upload stays disabled until credentials are configured.
           </p>
         </div>
       </div>

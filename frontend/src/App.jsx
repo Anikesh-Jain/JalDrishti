@@ -9,9 +9,13 @@ import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import HomePage from './pages/HomePage';
+import FaqPage from './pages/FaqPage';
+import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminSettingsPage from './pages/admin/AdminSettingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
+import AdminInquiriesPage from './pages/admin/AdminInquiriesPage';
 import CitizenDashboardPage from './pages/citizen/CitizenDashboardPage';
 import CitizenTrendsPage from './pages/citizen/CitizenTrendsPage';
 import CitizenAlertsPage from './pages/citizen/CitizenAlertsPage';
@@ -48,6 +52,9 @@ export default function App() {
         <Routes>
           {/* Public & Authentication Routes */}
           <Route path="/" element={<AppLayout><HomePage /></AppLayout>} />
+          <Route path="/faq" element={<AppLayout><FaqPage /></AppLayout>} />
+          <Route path="/privacy" element={<AppLayout><PrivacyPage /></AppLayout>} />
+          <Route path="/terms" element={<AppLayout><TermsPage /></AppLayout>} />
           <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
           <Route path="/register" element={<AuthLayout><RegisterPage /></AuthLayout>} />
           <Route path="/forgot-password" element={<AuthLayout><ForgotPasswordPage /></AuthLayout>} />
@@ -88,9 +95,9 @@ export default function App() {
 
           {/* Administrator Protected Routes */}
           <Route path="/admin" element={<RoleRoute allowedRoles={['Admin']}><AdminDashboardPage /></RoleRoute>} />
-          <Route path="/admin/inquiries" element={<Navigate to="/admin#inquiries" replace />} />
           <Route path="/admin/settings" element={<RoleRoute allowedRoles={['Admin']}><AdminSettingsPage /></RoleRoute>} />
           <Route path="/admin/users" element={<RoleRoute allowedRoles={['Admin']}><AdminUsersPage /></RoleRoute>} />
+          <Route path="/admin/inquiries" element={<RoleRoute allowedRoles={['Admin']}><AdminInquiriesPage /></RoleRoute>} />
           <Route path="/users" element={<RoleRoute allowedRoles={['Admin']}><AdminUsersPage /></RoleRoute>} />
 
           {/* Fallback */}

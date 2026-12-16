@@ -92,7 +92,7 @@ export default function Footer() {
               <li><a href="/#docs" className="hover:text-[#0284C7] transition-colors">Documentation</a></li>
               <li><a href="/#help" className="hover:text-[#0284C7] transition-colors">User Guide</a></li>
               <li><a href="/#docs" className="hover:text-[#0284C7] transition-colors">API Reference</a></li>
-              <li><a href="/#faq" className="hover:text-[#0284C7] transition-colors">FAQ</a></li>
+              <li><Link to="/faq" className="hover:text-[#0284C7] transition-colors">FAQ</Link></li>
             </ul>
           </div>
 
@@ -102,8 +102,8 @@ export default function Footer() {
             <ul className="space-y-2 text-xs text-[#475569]">
               <li><a href="/#help" className="hover:text-[#0284C7] transition-colors">Help Center</a></li>
               <li><a href="/#contact" className="hover:text-[#0284C7] transition-colors">Contact Us</a></li>
-              <li><a href="/#privacy" className="hover:text-[#0284C7] transition-colors">Privacy Policy</a></li>
-              <li><a href="/#terms" className="hover:text-[#0284C7] transition-colors">Terms of Service</a></li>
+              <li><Link to="/privacy" className="hover:text-[#0284C7] transition-colors">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="hover:text-[#0284C7] transition-colors">Terms of Service</Link></li>
             </ul>
           </div>
         </div>
@@ -112,7 +112,7 @@ export default function Footer() {
         <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#475569]">
           <div>
             <p className="font-semibold text-[#1E293B]">
-              © 2026 JalDrishti — CS506 Minor Project | Acropolis Institute of Technology and Research, Indore
+              © 2026 JalDrishti — CS508 Minor Project | Acropolis Institute of Technology and Research, Indore
             </p>
             <p className="text-[11px] text-[#475569] mt-0.5">
               Clean Water, Safer Tomorrow • Advisory Prototype Only
