@@ -1,4 +1,5 @@
 const { Reading, Alert } = require('../models');
+const { analyse } = require('../inference/impurityEngine');
 
 /**
  * JalDrishti Phase 21: Report Controller
@@ -117,7 +118,8 @@ const getReadingsReport = async (req, res, next) => {
       turbidity: typeof r.turbidity === 'number' ? r.turbidity : '',
       tds: typeof r.tds === 'number' ? r.tds : '',
       temperature: typeof r.temperature === 'number' ? r.temperature : '',
-      overallStatus: r.overallStatus || 'Safe'
+      overallStatus: r.overallStatus || 'Safe',
+      source: r.source || 'device'
     }));
 
     // 6. CSV Export Mode
@@ -130,7 +132,8 @@ const getReadingsReport = async (req, res, next) => {
         'Turbidity',
         'TDS',
         'Temperature',
-        'Overall Status'
+        'Overall Status',
+        'Source'
       ];
 
       const rows = sanitizedReadings.map((r) => [
@@ -140,7 +143,8 @@ const getReadingsReport = async (req, res, next) => {
         r.turbidity,
         r.tds,
         r.temperature,
-        r.overallStatus
+        r.overallStatus,
+        r.source
       ]);
 
       const csvContent = generateCsv(headers, rows);
@@ -239,7 +243,20 @@ const getAlertsReport = async (req, res, next) => {
       .limit(safeLimit)
       .lean();
 
-    // 5. Explicitly map database records to sanitized report schema
+    // 5. Rule-based probable-cause insight per station (top hypothesis only)
+    const nodeIds = [...new Set(alerts.map((a) => a.nodeId).filter(Boolean))];
+    const insightByNode = {};
+    for (const nid of nodeIds) {
+      const rows = await Reading.find({ nodeId: nid })
+        .sort({ timestamp: -1 })
+        .limit(1440)
+        .select('-_id timestamp pH turbidity tds temperature')
+        .lean();
+      const insight = analyse(rows.reverse());
+      insightByNode[nid] = (insight && insight.hypotheses && insight.hypotheses[0]) || null;
+    }
+
+    // 6. Explicitly map database records to sanitized report schema
     const sanitizedAlerts = alerts.map((a) => ({
       timestamp: a.timestamp ? new Date(a.timestamp).toISOString() : '',
       nodeId: a.nodeId,
@@ -249,12 +266,14 @@ const getAlertsReport = async (req, res, next) => {
       thresholdMinimum: typeof a.thresholdMin === 'number' ? a.thresholdMin : '',
       thresholdMaximum: typeof a.thresholdMax === 'number' ? a.thresholdMax : '',
       status: a.status,
+      probableCause: insightByNode[a.nodeId] ? insightByNode[a.nodeId].label : '',
+      confidence: insightByNode[a.nodeId] ? insightByNode[a.nodeId].level : '',
       lastBreachedAt: a.lastBreachedAt ? new Date(a.lastBreachedAt).toISOString() : '',
       resolvedAt: a.resolvedAt ? new Date(a.resolvedAt).toISOString() : '',
       breachCount: a.breachCount || 1
     }));
 
-    // 6. CSV Export Mode
+    // 7. CSV Export Mode
     const wantsCsv = format === 'csv' || req.headers.accept === 'text/csv';
     if (wantsCsv) {
       const headers = [
@@ -266,6 +285,8 @@ const getAlertsReport = async (req, res, next) => {
         'Threshold Minimum',
         'Threshold Maximum',
         'Status',
+        'Probable Cause',
+        'Confidence',
         'Last Breached At',
         'Resolved At',
         'Breach Count'
@@ -280,6 +301,8 @@ const getAlertsReport = async (req, res, next) => {
         a.thresholdMinimum,
         a.thresholdMaximum,
         a.status,
+        a.probableCause,
+        a.confidence,
         a.lastBreachedAt,
         a.resolvedAt,
         a.breachCount

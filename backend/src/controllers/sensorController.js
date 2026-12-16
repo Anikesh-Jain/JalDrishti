@@ -1,4 +1,4 @@
-const { Reading, SensorNode } = require('../models');
+const { Reading, SensorNode, Threshold } = require('../models');
 const thresholdService = require('../services/thresholdService');
 const alertService = require('../services/alertService');
 const notificationService = require('../services/notificationService');
@@ -232,16 +232,97 @@ const getLatestReading = async (req, res, next) => {
  * GET /api/sensor/readings/history or GET /api/sensor/history
  *
  * Query Parameters:
+ * - range: '24h' | '7d' | '30d' — server-side aggregation into at most 300 averaged time buckets
  * - from: ISO date string / epoch (start boundary)
  * - to: ISO date string / epoch (end boundary)
  * - limit: number of records (default: 100, max: 1000)
  * - nodeId: optional sensor node identifier
  */
+const HISTORY_RANGE_MS = {
+  '1h': 60 * 60 * 1000,
+  '6h': 6 * 60 * 60 * 1000,
+  '24h': 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000
+};
+
 const getHistoricalReadings = async (req, res, next) => {
   try {
-    const { from, to, limit, nodeId } = req.query;
+    const { from, to, limit, nodeId, range } = req.query;
 
     const filter = {};
+
+    // 2. Optional nodeId filter
+    if (nodeId && typeof nodeId === 'string' && nodeId.trim()) {
+      filter.nodeId = nodeId.trim().toUpperCase();
+    }
+
+    // Aggregated bucket mode for multi-hour/day windows (charts): at most 300 averaged buckets
+    const rangeKey = typeof range === 'string' ? range.toLowerCase() : null;
+    if (rangeKey && HISTORY_RANGE_MS[rangeKey]) {
+      const windowMs = HISTORY_RANGE_MS[rangeKey];
+      const endMs = Date.now();
+      const startMs = endMs - windowMs;
+      filter.timestamp = { $gte: new Date(startMs), $lte: new Date(endMs) };
+
+      const bucketCount = Math.min(300, Math.max(1, Math.ceil(windowMs / 60000)));
+      const bucketMs = Math.floor(windowMs / bucketCount);
+
+      const buckets = await Reading.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: {
+              $multiply: [
+                { $floor: { $divide: [{ $toLong: '$timestamp' }, bucketMs] } },
+                bucketMs
+              ]
+            },
+            pH: { $avg: '$pH' },
+            turbidity: { $avg: '$turbidity' },
+            tds: { $avg: '$tds' },
+            temperature: { $avg: '$temperature' },
+            sampleCount: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } },
+        { $limit: bucketCount }
+      ]);
+
+      const thresholds = await Threshold.find({ enabled: true });
+      const data = buckets.map((b) => {
+        const doc = {
+          nodeId: filter.nodeId,
+          pH: Number(b.pH.toFixed(2)),
+          turbidity: Number(b.turbidity.toFixed(2)),
+          tds: Math.round(b.tds),
+          temperature: Number(b.temperature.toFixed(1)),
+          timestamp: new Date(b._id),
+          source: 'simulator'
+        };
+        doc.overallStatus = thresholdService.evaluateReading(doc, thresholds).overallStatus;
+        return {
+          nodeId: filter.nodeId,
+          pH: doc.pH,
+          turbidity: doc.turbidity,
+          tds: doc.tds,
+          temperature: doc.temperature,
+          overallStatus: doc.overallStatus,
+          source: doc.source,
+          timestamp: doc.timestamp,
+          sampleCount: b.sampleCount
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        count: data.length,
+        aggregated: true,
+        bucketCount,
+        timeRange: { from: new Date(startMs), to: new Date(endMs) },
+        data
+      });
+    }
 
     // 1. Time range boundaries
     const timestampFilter = {};
@@ -302,6 +383,7 @@ const getHistoricalReadings = async (req, res, next) => {
         tds: r.tds,
         temperature: r.temperature,
         overallStatus: r.overallStatus || 'Safe',
+        source: r.source || 'device',
         timestamp: r.timestamp
       }))
     });

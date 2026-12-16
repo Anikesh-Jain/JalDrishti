@@ -5,6 +5,9 @@ const { Threshold } = require('../models');
  */
 const MONITORED_PARAMETERS = ['pH', 'turbidity', 'tds', 'temperature'];
 
+// IS 10500:2012 acceptable limits. Above these but within the threshold = Caution.
+const ACCEPTABLE_MAX = { turbidity: 1, tds: 500 };
+
 /**
  * Pure evaluation function comparing reading measurements against a list of thresholds.
  *
@@ -98,6 +101,9 @@ function evaluateReading(reading, thresholdsList = []) {
       evaluationResults.breachedParameters.push(param);
     }
 
+    const caution = !breach && ACCEPTABLE_MAX[param] !== undefined && rawVal > ACCEPTABLE_MAX[param];
+    if (caution) evaluationResults.hasCaution = true;
+
     evaluationResults.parameters[param] = {
       evaluated: true,
       value: rawVal,
@@ -105,11 +111,14 @@ function evaluateReading(reading, thresholdsList = []) {
       maximum,
       unit: unit || '',
       breach,
-      direction
+      direction,
+      status: breach ? 'Unsafe' : caution ? 'Caution' : 'Safe'
     };
   }
 
-  evaluationResults.overallStatus = evaluationResults.hasBreach ? 'Unsafe' : 'Safe';
+  evaluationResults.overallStatus = evaluationResults.hasBreach
+    ? 'Unsafe'
+    : evaluationResults.hasCaution ? 'Caution' : 'Safe';
   return evaluationResults;
 }
 

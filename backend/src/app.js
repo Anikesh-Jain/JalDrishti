@@ -133,6 +133,12 @@ app.use('/api/contact', contactRoutes);
 const hardwareRoutes = require('./routes/hardwareRoutes');
 app.use('/api/hardware', hardwareRoutes);
 
+// Public read-only overview (home page, unauthenticated)
+app.use('/api/public', require('./routes/publicRoutes'));
+
+// Simulator admin controls
+app.use('/api/simulator', require('./routes/simulatorRoutes'));
+
 // Modular 404 handler for unmatched routes
 app.use(notFoundHandler);
 

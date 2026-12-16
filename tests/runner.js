@@ -43,6 +43,8 @@ const { runFullIntegrationSuite } = require('./fullIntegration.test');
 const { runUserManagementSuite } = require('./userManagement.test');
 const { runContactInquiriesSuite } = require('./contactInquiries.test');
 const { runHardwareSuite } = require('./hardware.test');
+const { runInferenceSuite } = require('./inference.test');
+const { runSimulatorSuite } = require('./simulator.test');
 
 async function main() {
   console.log('================================================================================');
@@ -69,7 +71,9 @@ async function main() {
     runFullIntegrationSuite,
     runUserManagementSuite,
     runContactInquiriesSuite,
-    runHardwareSuite
+    runHardwareSuite,
+    runInferenceSuite,
+    runSimulatorSuite
   ];
 
   const results = [];

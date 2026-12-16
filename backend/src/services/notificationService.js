@@ -1,6 +1,7 @@
-const { Notification } = require('../models');
+const { Notification, Reading } = require('../models');
 const smsGateway = require('./sms/smsGateway');
 const notificationConfigService = require('./notificationConfigService');
+const { analyse } = require('../inference/impurityEngine');
 
 /**
  * JalDrishti Phase 10: Notification Service
@@ -41,6 +42,25 @@ function formatAlertMessage(alert) {
 }
 
 /**
+ * Compute the current top probable-cause hypothesis for a station.
+ * Rule-based screening only; never claims a confirmed contaminant.
+ */
+async function topHypothesisForNode(nodeId) {
+  if (!nodeId) return null;
+  try {
+    const rows = await Reading.find({ nodeId })
+      .sort({ timestamp: -1 })
+      .limit(1440)
+      .select('-_id timestamp pH turbidity tds temperature')
+      .lean();
+    const insight = analyse(rows.reverse());
+    return (insight && insight.hypotheses && insight.hypotheses[0]) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Process a single newly-created Active Alert and dispatch notification
  *
  * @param {Object} alert - Newly created Alert document
@@ -58,8 +78,12 @@ async function handleNewAlert(alert, reading) {
     return existingNotification;
   }
 
-  // 2. Format alert message content
-  const message = formatAlertMessage(alert);
+  // 2. Format alert message content, appending the rule-based probable cause when available
+  let message = formatAlertMessage(alert);
+  const hypothesis = await topHypothesisForNode(alert.nodeId);
+  if (hypothesis && hypothesis.label) {
+    message += ` Possible cause: ${hypothesis.label} (${hypothesis.level}). Confirm with a lab test.`;
+  }
 
   // 3. Obtain current notification & SMS recipient configuration
   const config = notificationConfigService.getRawConfig();

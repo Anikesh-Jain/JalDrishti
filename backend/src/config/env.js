@@ -19,6 +19,8 @@ const env = {
   RATE_LIMIT_API_MAX: parseInt(process.env.RATE_LIMIT_API_MAX, 10) || 200,
   BODY_LIMIT: process.env.BODY_LIMIT || '10kb',
   ALERT_DEBOUNCE_WINDOW_MS: parseInt(process.env.ALERT_DEBOUNCE_WINDOW_MS, 10) || 15 * 60 * 1000,
+  // Backend water-quality simulator (Phase 26 software baseline)
+  SIMULATOR_ENABLED: process.env.SIMULATOR_ENABLED === 'true',
   // Phase 10: SMS Gateway & Notification Configuration
   SMS_ENABLED: process.env.SMS_ENABLED === 'false' ? false : true,
   SMS_PROVIDER: (process.env.SMS_PROVIDER || 'mock').toLowerCase(),

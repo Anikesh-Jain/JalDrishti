@@ -1,6 +1,7 @@
 const app = require('./src/app');
 const env = require('./src/config/env');
 const { connectDB, disconnectDB } = require('./src/config/db');
+const { startSimulator } = require('./src/simulator/simulatorService');
 
 const PORT = env.PORT;
 
@@ -16,6 +17,8 @@ const startServer = async () => {
     console.log(`[JalDrishti] Server listening on port ${PORT} in ${env.NODE_ENV} mode`);
     console.log(`[JalDrishti] Health check available at: http://localhost:${PORT}/health`);
   });
+
+  startSimulator();
 
   // Handle server startup errors
   server.on('error', (error) => {

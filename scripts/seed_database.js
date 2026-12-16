@@ -13,7 +13,7 @@ if (!process.env.INITIAL_ADMIN_PASSWORD) {
   process.exit(1);
 }
 
-const { SensorNode, Threshold, User, Reading, Alert } = require('../backend/src/models');
+const { SensorNode, Threshold, User } = require('../backend/src/models');
 const { hashDeviceKey, hashClaimCode } = require('../backend/src/utils/deviceKey');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/jaldrishti';
@@ -26,7 +26,7 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/jaldri
 const PROVISIONAL_DEFAULT_THRESHOLDS = [
   { parameter: 'pH', minimum: 6.5, maximum: 8.5, unit: 'pH' },
   { parameter: 'turbidity', minimum: 0.0, maximum: 5.0, unit: 'NTU' },
-  { parameter: 'tds', minimum: 0.0, maximum: 500.0, unit: 'ppm' },
+  { parameter: 'tds', minimum: 0.0, maximum: 2000.0, unit: 'ppm' },
   { parameter: 'temperature', minimum: 10.0, maximum: 40.0, unit: '°C' }
 ];
 
@@ -208,75 +208,10 @@ async function seedDatabase(customUri, options = {}) {
     console.log(`  - User: ${userDef.email} (Role: ${userDef.role}, Status: ${userDef.status})`);
   }
 
-  // 4. Seed Time-Series Telemetry Readings (ONLY in demo mode)
-  if (includeDemo) {
-    console.log('[JalDrishti Seeder] Checking existing telemetry readings...');
-    const readingCount = await Reading.countDocuments({ nodeId: PROTOTYPE_SENSOR_NODE.nodeId });
-    if (readingCount < 10) {
-      console.log('[JalDrishti Seeder] Seeding initial 24-hour demo telemetry readings...');
-      const now = Date.now();
-      const readings = [];
-      for (let i = 48; i >= 0; i--) {
-        const pointTime = new Date(now - i * 30 * 60 * 1000);
-        const pH = Number((7.2 + (Math.sin(i / 4) * 0.3) + (Math.random() * 0.1)).toFixed(2));
-        const turbidity = Number((2.1 + (Math.cos(i / 5) * 0.6) + (Math.random() * 0.2)).toFixed(2));
-        const tds = Math.round(135 + Math.sin(i / 3) * 25 + Math.random() * 10);
-        const temperature = Number((22.5 + Math.cos(i / 6) * 1.5 + Math.random() * 0.4).toFixed(1));
-
-        readings.push({
-          nodeId: PROTOTYPE_SENSOR_NODE.nodeId,
-          pH,
-          turbidity,
-          tds,
-          temperature,
-          overallStatus: 'Safe',
-          timestamp: pointTime,
-          createdAt: pointTime
-        });
-      }
-
-      const breachTime = new Date(now - 15 * 60 * 1000);
-      readings.push({
-        nodeId: 'NODE-03-KHAN-RIVER-DIV',
-        pH: 8.20,
-        turbidity: 5.65,
-        tds: 485,
-        temperature: 26.2,
-        overallStatus: 'Caution',
-        timestamp: breachTime,
-        createdAt: breachTime
-      });
-
-      const inserted = await Reading.insertMany(readings);
-      console.log(`  - Inserted ${inserted.length} demo telemetry readings.`);
-
-      const breachReading = inserted[inserted.length - 1];
-      await Alert.findOneAndUpdate(
-        { nodeId: 'NODE-03-KHAN-RIVER-DIV', parameter: 'turbidity', status: 'Active' },
-        {
-          $set: {
-            nodeId: 'NODE-03-KHAN-RIVER-DIV',
-            readingId: breachReading._id,
-            parameter: 'turbidity',
-            value: 5.65,
-            thresholdLimit: 5.0,
-            thresholdMin: 0.0,
-            thresholdMax: 5.0,
-            direction: 'HIGH',
-            severity: 'Critical',
-            status: 'Active',
-            breachCount: 3,
-            lastBreachedAt: breachTime,
-            timestamp: breachTime
-          }
-        },
-        { upsert: true, new: true }
-      );
-      console.log('  - Seeded prototype active alert for NODE-03-KHAN-RIVER-DIV.');
-    }
-  } else {
-    console.log('[JalDrishti Seeder] Clean baseline mode: Skipping synthetic readings and demo alerts.');
-  }
+  // 4. Telemetry readings are never fabricated by the seeder.
+  // All readings and alerts come exclusively from the backend simulator
+  // (backend/src/simulator) or real device ingestion.
+  console.log('[JalDrishti Seeder] Telemetry intentionally not seeded: readings and alerts are produced by the simulator or real devices only.');
 
   console.log('[JalDrishti Seeder] Seed operation completed successfully.');
 

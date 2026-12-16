@@ -6,6 +6,7 @@ const Alert = require('./Alert');
 const Notification = require('./Notification');
 const ImageCheck = require('./ImageCheck');
 const ContactInquiry = require('./ContactInquiry');
+const SimState = require('./SimState');
 
 module.exports = {
   User,
@@ -15,5 +16,6 @@ module.exports = {
   Alert,
   Notification,
   ImageCheck,
-  ContactInquiry
+  ContactInquiry,
+  SimState
 };

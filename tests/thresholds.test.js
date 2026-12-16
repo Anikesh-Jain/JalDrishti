@@ -33,46 +33,69 @@ async function runThresholdsSuite() {
     const mockThresholds = [
       { parameter: 'pH', minimum: 6.5, maximum: 8.5, enabled: true },
       { parameter: 'turbidity', minimum: 0.0, maximum: 5.0, enabled: true },
-      { parameter: 'tds', minimum: 50.0, maximum: 500.0, enabled: true },
+      { parameter: 'tds', minimum: 50.0, maximum: 2000.0, enabled: true },
       { parameter: 'temperature', minimum: 0.0, maximum: 35.0, enabled: true }
     ];
 
+    // Neutral base fixture: every parameter inside its acceptable (Safe) band
+    const baseFixture = { pH: 7.4, turbidity: 0.5, tds: 200, temperature: 25.0 };
+
     // pH boundary checks
-    const lowPhEval = thresholdService.evaluateReading({ pH: 6.4, turbidity: 2.0, tds: 200, temperature: 25.0 }, mockThresholds);
+    const lowPhEval = thresholdService.evaluateReading({ ...baseFixture, pH: 6.4 }, mockThresholds);
     ctx.assert(lowPhEval.hasBreach && lowPhEval.parameters.pH.direction === 'LOW', '4.1 pH below minimum evaluated as LOW breach');
 
-    const minPhEval = thresholdService.evaluateReading({ pH: 6.5, turbidity: 2.0, tds: 200, temperature: 25.0 }, mockThresholds);
+    const minPhEval = thresholdService.evaluateReading({ ...baseFixture, pH: 6.5 }, mockThresholds);
     ctx.assert(!minPhEval.parameters.pH.breach && minPhEval.overallStatus === 'Safe', '4.2 pH exactly at minimum evaluated as Safe');
 
-    const normalPhEval = thresholdService.evaluateReading({ pH: 7.4, turbidity: 2.0, tds: 200, temperature: 25.0 }, mockThresholds);
+    const normalPhEval = thresholdService.evaluateReading({ ...baseFixture, pH: 7.4 }, mockThresholds);
     ctx.assert(!normalPhEval.parameters.pH.breach && normalPhEval.overallStatus === 'Safe', '4.3 pH normal value evaluated as Safe');
 
-    const maxPhEval = thresholdService.evaluateReading({ pH: 8.5, turbidity: 2.0, tds: 200, temperature: 25.0 }, mockThresholds);
+    const maxPhEval = thresholdService.evaluateReading({ ...baseFixture, pH: 8.5 }, mockThresholds);
     ctx.assert(!maxPhEval.parameters.pH.breach && maxPhEval.overallStatus === 'Safe', '4.4 pH exactly at maximum evaluated as Safe');
 
-    const highPhEval = thresholdService.evaluateReading({ pH: 8.6, turbidity: 2.0, tds: 200, temperature: 25.0 }, mockThresholds);
+    const highPhEval = thresholdService.evaluateReading({ ...baseFixture, pH: 8.6 }, mockThresholds);
     ctx.assert(highPhEval.hasBreach && highPhEval.parameters.pH.direction === 'HIGH', '4.5 pH above maximum evaluated as HIGH breach');
 
     // Turbidity boundary checks
-    const highTurbEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 5.1, tds: 200, temperature: 25.0 }, mockThresholds);
+    const highTurbEval = thresholdService.evaluateReading({ ...baseFixture, turbidity: 5.1 }, mockThresholds);
     ctx.assert(highTurbEval.hasBreach && highTurbEval.parameters.turbidity.direction === 'HIGH', '4.6 Turbidity above maximum evaluated as HIGH breach');
 
-    const maxTurbEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 5.0, tds: 200, temperature: 25.0 }, mockThresholds);
-    ctx.assert(!maxTurbEval.parameters.turbidity.breach, '4.7 Turbidity exactly at maximum evaluated as Safe');
+    const maxTurbEval = thresholdService.evaluateReading({ ...baseFixture, turbidity: 5.0 }, mockThresholds);
+    ctx.assert(!maxTurbEval.parameters.turbidity.breach, '4.7 Turbidity exactly at maximum evaluated as Safe (no breach)');
 
     // TDS boundary checks
-    const lowTdsEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 2.0, tds: 49.0, temperature: 25.0 }, mockThresholds);
+    const lowTdsEval = thresholdService.evaluateReading({ ...baseFixture, tds: 49.0 }, mockThresholds);
     ctx.assert(lowTdsEval.hasBreach && lowTdsEval.parameters.tds.direction === 'LOW', '4.8 TDS below minimum evaluated as LOW breach');
 
-    const highTdsEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 2.0, tds: 501.0, temperature: 25.0 }, mockThresholds);
-    ctx.assert(highTdsEval.hasBreach && highTdsEval.parameters.tds.direction === 'HIGH', '4.9 TDS above maximum evaluated as HIGH breach');
+    const highTdsEval = thresholdService.evaluateReading({ ...baseFixture, tds: 2001.0 }, mockThresholds);
+    ctx.assert(highTdsEval.hasBreach && highTdsEval.parameters.tds.direction === 'HIGH', '4.9 TDS above maximum (2000) evaluated as HIGH breach');
 
     // Temperature boundary checks
-    const lowTempEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 2.0, tds: 200, temperature: -1.0 }, mockThresholds);
+    const lowTempEval = thresholdService.evaluateReading({ ...baseFixture, temperature: -1.0 }, mockThresholds);
     ctx.assert(lowTempEval.hasBreach && lowTempEval.parameters.temperature.direction === 'LOW', '4.10 Temperature below minimum evaluated as LOW breach');
 
-    const highTempEval = thresholdService.evaluateReading({ pH: 7.0, turbidity: 2.0, tds: 200, temperature: 35.5 }, mockThresholds);
+    const highTempEval = thresholdService.evaluateReading({ ...baseFixture, temperature: 35.5 }, mockThresholds);
     ctx.assert(highTempEval.hasBreach && highTempEval.parameters.temperature.direction === 'HIGH', '4.11 Temperature above maximum evaluated as HIGH breach');
+
+    // Caution band checks (IS 10500 acceptable limits: turbidity > 1 NTU, TDS > 500 mg/L)
+    const cautionTurbEval = thresholdService.evaluateReading({ ...baseFixture, turbidity: 3.0 }, mockThresholds);
+    ctx.assert(
+      !cautionTurbEval.hasBreach &&
+      cautionTurbEval.parameters.turbidity.status === 'Caution' &&
+      cautionTurbEval.overallStatus === 'Caution',
+      '4.11a Turbidity between acceptable (1) and permissible (5) limits classified as Caution'
+    );
+
+    const cautionTdsEval = thresholdService.evaluateReading({ ...baseFixture, tds: 900 }, mockThresholds);
+    ctx.assert(
+      !cautionTdsEval.hasBreach &&
+      cautionTdsEval.parameters.tds.status === 'Caution' &&
+      cautionTdsEval.overallStatus === 'Caution',
+      '4.11b TDS between acceptable (500) and permissible (2000) limits classified as Caution'
+    );
+
+    const safeBandEval = thresholdService.evaluateReading({ ...baseFixture, turbidity: 0.8, tds: 300 }, mockThresholds);
+    ctx.assert(safeBandEval.overallStatus === 'Safe', '4.11c Values inside acceptable limits classified as Safe');
 
     // 4.12 Disabled threshold behavior
     const disabledThresholds = [
@@ -105,7 +128,7 @@ async function runThresholdsSuite() {
     );
 
     // 4.16 Service evaluation against database reflects updated threshold
-    const dynamicReading = { pH: 8.8, turbidity: 2.0, tds: 200, temperature: 25.0 };
+    const dynamicReading = { pH: 8.8, turbidity: 0.5, tds: 200, temperature: 25.0 };
     const dynamicDbEval = await thresholdService.evaluateAndClassify(dynamicReading);
     ctx.assert(
       !dynamicDbEval.hasBreach && dynamicDbEval.overallStatus === 'Safe',

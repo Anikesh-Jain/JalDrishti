@@ -82,14 +82,18 @@ class TestContext {
       await mongoose.connect(testMongoUri);
 
       // Ensure test baseline thresholds exist in the isolated test database
-      const thresholdCount = await models.Threshold.countDocuments();
-      if (thresholdCount === 0) {
-        await models.Threshold.insertMany([
-          { parameter: 'pH', minimum: 6.5, maximum: 8.5, unit: 'pH', enabled: true },
-          { parameter: 'turbidity', minimum: 0.0, maximum: 5.0, unit: 'NTU', enabled: true },
-          { parameter: 'tds', minimum: 0.0, maximum: 500.0, unit: 'ppm', enabled: true },
-          { parameter: 'temperature', minimum: 10.0, maximum: 40.0, unit: '°C', enabled: true }
-        ]);
+      const baselineThresholds = [
+        { parameter: 'pH', minimum: 6.5, maximum: 8.5, unit: 'pH', enabled: true },
+        { parameter: 'turbidity', minimum: 0.0, maximum: 5.0, unit: 'NTU', enabled: true },
+        { parameter: 'tds', minimum: 0.0, maximum: 2000.0, unit: 'ppm', enabled: true },
+        { parameter: 'temperature', minimum: 10.0, maximum: 40.0, unit: '°C', enabled: true }
+      ];
+      for (const t of baselineThresholds) {
+        await models.Threshold.findOneAndUpdate(
+          { parameter: t.parameter },
+          { $set: t },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
       }
 
       // Ensure an admin user exists in the test database for auth and RBAC tests

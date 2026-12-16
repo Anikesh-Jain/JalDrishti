@@ -30,6 +30,11 @@ const readingSchema = new mongoose.Schema(
       min: [-10.0, 'Temperature cannot be below -10.0°C'],
       max: [80.0, 'Temperature cannot exceed 80.0°C']
     },
+    source: {
+      type: String,
+      enum: ['simulator', 'device'],
+      default: 'device'
+    },
     overallStatus: {
       type: String,
       enum: {
@@ -53,6 +58,12 @@ const readingSchema = new mongoose.Schema(
 readingSchema.index({ nodeId: 1, timestamp: -1 });
 // Single-field index for global time-series queries
 readingSchema.index({ timestamp: -1 });
+
+// Simulated readings expire after 30 days
+readingSchema.index(
+  { timestamp: 1 },
+  { expireAfterSeconds: 30 * 86400, partialFilterExpression: { source: 'simulator' } }
+);
 
 const Reading = mongoose.model('Reading', readingSchema);
 
