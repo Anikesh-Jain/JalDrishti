@@ -1,237 +1,453 @@
-# JalDrishti — IoT-Based Water Quality Monitoring & Early Warning System
+<div align="center">
+
+<img src="frontend/public/logo.png" alt="JalDrishti logo" width="96">
+
+# 💧 JalDrishti — Water Quality Monitoring & Early Warning System
+
+**Clean Water, Safer Tomorrow**
+
+Multi-parameter drinking water monitoring for Indore supply points, evaluated against
+**BIS IS 10500:2012** reference tiers, with debounced advisories and rule-based probable-cause screening.
+
+<br>
 
 [![Node.js](https://img.shields.io/badge/Node.js-20_LTS-339933?logo=node.js)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-4-000000?logo=express)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?logo=mongodb)](https://www.mongodb.com/)
+[![Mongoose](https://img.shields.io/badge/Mongoose-8-880000?logo=mongoose)](https://mongoosejs.com/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-7+-47A248?logo=mongodb)](https://www.mongodb.com/)
-[![License](https://img.shields.io/badge/License-Academic-blue)]()
+[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite)](https://vitejs.dev/)
+[![Tailwind](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss)](https://tailwindcss.com/)
+[![Recharts](https://img.shields.io/badge/Recharts-3-22c55e?logo=apacheecharts)](https://recharts.org/)
+[![Leaflet](https://img.shields.io/badge/Leaflet-OSM-199900?logo=leaflet)](https://leafletjs.com/)
+[![JWT](https://img.shields.io/badge/Auth-JWT%20%2B%20OAuth-000000?logo=jsonwebtokens)](https://jwt.io/)
+[![Simulator](https://img.shields.io/badge/Telemetry-Backend_Simulator-0284C7)](#-backend-water-simulator)
+[![Tests](https://img.shields.io/badge/Automated_Tests-21_Suites-0284C7)](#-testing)
+[![License](https://img.shields.io/badge/License-Academic-blue)](#-license)
 
-> **Clean Water, Safer Tomorrow**
+</div>
 
-JalDrishti is an IoT-based multi-parameter water quality monitoring and early warning system built as an academic prototype for **CS506 Minor Project — Acropolis Institute of Technology and Research, Indore**.
+<br>
 
-The system monitors four critical water quality parameters — **pH**, **Turbidity**, **TDS**, and **Temperature** — using an ESP32-S3 microcontroller with industrial inline sensors, transmitting readings over Wi-Fi to a cloud dashboard with real-time alerts and SMS notifications.
+> ### 🧪 Prototype status
+> The inline ESP32-S3 probe fleet is the **designed architecture**. **The current prototype uses a software
+> simulator in place of physical sensors.** Every reading, status and alert is produced by the backend's
+> rule-based water model — the browser never invents data. One quiet **“Source: Simulator”** chip marks
+> this in the interface, and every CSV export carries a `Source` column.
 
----
+<br>
 
-## Architecture
+## 📇 Table of Contents
 
+| | Section | | Section |
+|:-:|:--|:-:|:--|
+| 🖥️ | [Screens](#-screens) | ⚡ | [Quick start](#-quick-start) |
+| 🏗️ | [Architecture](#-architecture) | 📁 | [Project structure](#-project-structure) |
+| 🚦 | [Status rules](#-status-rules) | 🔌 | [API surface](#-api-surface) |
+| 🌊 | [Backend water simulator](#-backend-water-simulator) | 🔑 | [Environment variables](#-environment-variables) |
+| 🧭 | [Probable-cause engine](#-probable-cause-insight-engine) | 🧪 | [Testing](#-testing) |
+| ✨ | [Features](#-features) | 🔩 | [Hardware](#-hardware) |
+| 🎓 | [Academic context](#-academic-context) | ⚖️ | [License](#-license) |
+
+<br>
+
+## 🖥️ Screens
+
+**🏠 Home** — hero, live network overview (four supply-point cards + one turbidity chart with the dashed
+limit line), how-it-works architecture walkthrough, contact form. FAQ, privacy and terms live on their
+own routes (`/faq`, `/privacy`, `/terms`).
+
+<img src="docs/assets/home-preview.svg" alt="Home page preview — hero and network overview card" width="880">
+
+<br>
+
+**📊 Dashboard** — Citizen and Admin portals render the same server-computed data:
+
+| | | |
+|:-|:-|:-|
+| **1 · Status line** | Overall status word, *“Updated 12 s ago”*, source chip | one quiet provenance mark |
+| **2 · Station cards** | Four supply points: status word + dot, turbidity sparkline, click to select | probe-fault strip when a sensor freezes |
+| **3 · Readings** | pH / turbidity / TDS / temperature with unit on one line, limit underneath | 600 ms highlight on value change |
+| **4 · One chart** | Parameter tabs, 24 h / 7 d / 30 d, shaded Safe band, dashed limit line, event shading | no dual axis, no donut |
+| **5 · Alerts** | Active alerts with per-station probable cause, or *“No active alerts”* | admin Trigger-event menu (rain / discharge) |
+
+<img src="docs/assets/dashboard-preview.svg" alt="Dashboard preview — status line, station cards, readings, chart, insight and alerts" width="880">
+
+<br>
+
+**🔀 Data pipeline** — one truth path for device and simulator telemetry feeding the threshold engine,
+the impurity inference engine and the alert lifecycle before any surface renders a value.
+
+<img src="docs/assets/simulator-pipeline.svg" alt="Device and simulator data pipeline diagram" width="880">
+
+<br>
+
+**📷 Field imagery** used across the interface — the hero shoreline and the inline pipeline context:
+
+<p align="center">
+  <img src="frontend/public/images/hero-water.jpg" alt="Hero water photograph" width="410">
+  &nbsp; &nbsp;
+  <img src="frontend/public/images/pipeline-water.png" alt="Pipeline water photograph" width="410">
+</p>
+
+<br>
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Sources["Telemetry sources"]
+        DEV["🔧 ESP32-S3 inline probe<br/>pH · turbidity · TDS · temp<br/>x-device-key auth"]
+        SIM["🌊 Backend water simulator<br/>AR(1) model + rain/discharge events<br/>1 reading / minute / station"]
+    end
+
+    API["⚡ Express ingestion API<br/>validation · rate limits · source tag"]
+    DB[("🍃 MongoDB via Mongoose<br/>Reading · Alert · Threshold ·<br/>SimState · Notification")]
+
+    TH["🚦 Threshold engine<br/>Safe / Caution / Unsafe"]
+    INF["🧭 Impurity inference engine<br/>probable causes + lab-test hints"]
+    AL["🔔 Alert lifecycle<br/>3-reading confirmation · dedupe · resolve"]
+
+    UI["🖥️ React 18 + Vite SPA<br/>Home · Dashboard · Trends · Map<br/>Alerts · Reports · Devices"]
+
+    DEV --> API
+    SIM --> API
+    API --> DB
+    API --> TH
+    TH --> AL
+    AL -->|"SMS + app notifications<br/>'Possible cause: …'"| DB
+    API --> INF
+    DB -->|"history + bucketed aggregation"| UI
+    TH -->|"server-computed statuses"| UI
+    INF -->|"Water insight card"| UI
 ```
-┌─────────────┐     HTTP/JSON      ┌──────────────────┐     MongoDB      ┌────────────────┐
-│  ESP32-S3   │ ──────────────────► │  Node.js/Express │ ──────────────► │  React (Vite)  │
-│  Sensor Hub │   x-device-key     │  Backend API     │   Mongoose ODM  │  Frontend SPA  │
-└─────────────┘                    └──────────────────┘                  └────────────────┘
-      │                                     │
-      │  Blynk IoT Webhooks                │  Threshold Engine ─► Alert Lifecycle ─► SMS
-      └─────────────────────────────────────┘
+
+**Alert lifecycle** — a breach opens only after three consecutive agreeing readings, so rain transients
+don't flicker alerts:
+
+```mermaid
+sequenceDiagram
+    participant S as Simulator / Device
+    participant R as Reading store
+    participant T as Threshold engine
+    participant A as Alert lifecycle
+    participant N as Notifications
+
+    S->>R: persist reading (source: simulator|device)
+    R->>T: evaluate pH · turbidity · TDS · temp
+    T->>A: Safe | Caution | Unsafe per parameter
+    A->>A: confirm breach across last 3 readings
+    alt breach confirmed
+        A->>N: create Alert + append probable cause
+        N-->>N: SMS (mock/twilio/fast2sms) + dashboard record
+    else value back inside limits
+        A->>A: resolve active alert
+    end
 ```
 
-**Tech Stack:** Node.js · Express · MongoDB · Mongoose · React 18 · Vite 5 · Tailwind CSS · Recharts · Leaflet · JWT · bcrypt · Google OAuth 2.0
+**🧰 Tech stack** — Node.js 20 · Express 4 · MongoDB 8 + Mongoose · JWT + bcrypt + Google OAuth 2.0 ·
+React 18 · Vite 5 · Tailwind CSS 3 · Recharts · Leaflet/OpenStreetMap · Helmet + CORS allowlist +
+express-rate-limit.
 
----
+<br>
 
-## Features
+## 🚦 Status rules
 
-| Module | Description |
-|--------|-------------|
-| **Sensor Ingestion** | Validated HTTP/JSON telemetry from ESP32 with device key authentication |
-| **Threshold Engine** | Configurable safe/caution/unsafe range evaluation with debounce logic |
-| **Alert System** | Auto-generated alerts with deduplication, resolution, and re-breach detection |
-| **SMS Notifications** | Pluggable SMS gateway (Twilio / Fast2SMS / mock) for breach alerts |
-| **AI Image Screening** | Gemini Vision-powered water photo classification (Safe/Unsafe/Non-water) |
-| **RBAC** | Role-based access control (Admin / Citizen) with Google OAuth integration |
-| **Dashboard** | Real-time citizen portal with trends, alerts, map, and reports |
-| **Hardware Onboarding** | Guided device claiming, Wi-Fi provisioning, and 5-state diagnostics |
-| **Reports & Export** | Historical readings and alert logs with CSV export |
-| **Map Visualization** | Leaflet/OpenStreetMap sensor node geospatial visualization |
+Statuses are words only — **Safe**, **Caution**, **Unsafe** (plus **Offline** for a station) — and they
+are computed by the backend for every reading, never guessed in the browser.
 
----
+<img src="docs/assets/status-bands.svg" alt="Status bands for pH, turbidity, TDS and temperature" width="880">
 
-## Quick Start
+| Parameter | ✅ Safe | ⚠️ Caution | 🛑 Unsafe |
+|---|---|---|---|
+| **pH** | 6.5 – 8.5 | — | outside 6.5 – 8.5 |
+| **Turbidity** | ≤ 1 NTU | > 1 and ≤ 5 NTU | > 5 NTU |
+| **TDS** | ≤ 500 mg/L | > 500 and ≤ 2000 mg/L | > 2000 mg/L |
+| **Temperature** | 10 – 40 °C *(project operating range)* | — | outside 10 – 40 °C |
 
-### Prerequisites
+Turbidity and TDS use the IS 10500:2012 acceptable and permissible tiers; temperature is a project
+operating limit, not an IS 10500 clause. Dissolved oxygen is intentionally absent — the designed probe
+set measures exactly four parameters. Stations are named as **supply points** (for example *Station 3:
+Khan River area supply point*) because IS 10500 is a drinking water standard, not a river or lake standard.
 
-- **Node.js** 20 LTS or later
-- **MongoDB** 7+ (local or Atlas) — or use `npm run db:local` for in-memory testing
-- **Git**
+<br>
 
-### Setup
+## 🌊 Backend water simulator
+
+Physical probes are not available for this academic phase, so the backend generates the telemetry.
+
+| Component | File | What it does |
+|---|---|---|
+| **Pure water model** | `backend/src/simulator/waterModel.js` | Per-station baselines for pH, turbidity, TDS and temperature; AR(1) wander pulled back to its mean; diurnal pH cycle peaking 15:00 IST; seasonal temperature curve; stochastic **rain** and **discharge** events (rain is 10× likelier in the June–September monsoon). Discharge pushes pH down and TDS up — the chemistry the inference engine screens for. |
+| **Ticker** | `backend/src/simulator/simulatorService.js` | One tick per minute per supply point, up to 24 h catch-up after the server sleeps, state persisted in `SimState` so series continue across restarts, and a 30-day TTL retiring simulated readings automatically. |
+| **Confirmation filter** | `backend/src/simulator/confirm.js` | An alert opens or closes only when the last three readings agree — no flicker. |
+| **Demo events** | `POST /api/simulator/event` | Admins queue a rain or discharge event; the chart shades the affected window and the Water insight card updates as the pattern develops. |
+| **History aggregation** | `sensorController.getHistoricalReadings` | 24 h / 7 d / 30 d windows are averaged server-side into at most 300 MongoDB time buckets, so long-range charts stay fast and bounded. |
+
+<br>
+
+## 🧭 Probable-cause insight engine
+
+`backend/src/inference/impurityEngine.js` ranks **probable cause categories** — never a specific
+chemical, metal or bacterium — from the pattern of the four parameters. It is a rule-based screening
+aid that has **not been validated on real water samples**.
+
+| Step | Behaviour |
+|---|---|
+| **1 · Data quality first** | Frozen readings, a pH jump over 1.5, or a threefold TDS change return *“Possible probe fault”*, raise an amber **Check sensor** strip on the station card, and suppress alerts for that reading. |
+| **2 · Features** | Each reading is compared with the station's own 24-hour median and with 30 minutes earlier: level, change from normal, speed of change, and time of day. |
+| **3 · Soft scores** | Every feature becomes a 0–1 score; gated weighted rules produce a capped score (sewage is capped at 0.70 because its evidence is indirect). |
+| **4 · Output** | Up to three hypotheses with a confidence word (**Possible / Likely / Strong indication**), supporting evidence and a suggested laboratory test. Reports and CSV add `Probable Cause` and `Confidence` columns; notification messages append *“Possible cause: … Confirm with a lab test.”* |
+
+<br>
+
+## ✨ Features
+
+| Module | What it does |
+|--------|--------------|
+| 🔌 **Telemetry ingestion** | Validated HTTP/JSON readings from the ESP32 fleet with per-node device-key authentication (`x-device-key`), physical-range checks and rate limits |
+| 📡 **Blynk webhook** | Secret-header-authenticated (`X-Webhook-Secret`, constant-time compared) ingestion path for the ready-made appliance flow |
+| 🌊 **Water simulator** | Rule-based AR(1) model with monsoon-aware rain and discharge events, per-minute ticks, persisted state, 24 h catch-up, 30-day TTL |
+| 🚦 **Threshold engine** | Safe / Caution / Unsafe evaluation against configurable IS 10500:2012 reference bands, computed server-side for every reading |
+| 🔔 **Alert lifecycle** | Three-reading confirmation, deduplication, automatic resolution on recovery, breach counters and admin acknowledgement |
+| 📨 **Notifications** | Pluggable SMS gateway (mock / Twilio / Fast2SMS) plus dashboard records; alert messages append the current probable cause |
+| 🧭 **Impurity engine** | Ranked probable-cause categories with evidence, confidence wording and lab-test guidance; probe-fault guard |
+| 🏠 **Public overview API** | Unauthenticated read-only station snapshot (latest reading, statuses, events, history, cached insight) powering the home page |
+| 📊 **Dashboards** | Citizen and Admin portals on the same server-computed data: status line, station cards with sparklines, tabbed parameter chart with Safe band and limit lines, active-alert feed |
+| 📈 **Trends & reports** | Bucketed 24 h / 7 d / 30 d history charts; readings and alert reports in JSON and RFC 4180 CSV with `Source`, `Probable Cause` and `Confidence` columns |
+| 🗺️ **Station map** | Leaflet/OpenStreetMap view of the four supply points with Safe/Caution/Unsafe/Offline markers |
+| 🔩 **Devices page** | Station registry with admin CRUD, random per-seed device keys, claim-code verification and operational status management |
+| 🖼️ **AI image screening** | Gemini Vision photo classification (Clear / Murky / Non-water) with an honest empty state until a real upload exists |
+| 🔐 **Auth & RBAC** | Email/password + Google OAuth 2.0, JWT sessions, Admin/Citizen roles; password-free demo login removed |
+| 🛡️ **Security baseline** | Helmet headers, CORS origin allowlist, auth/API rate limits, 10 kb body caps, sanitized errors, CSV formula-injection defence |
+
+<br>
+
+## ⚡ Quick start
+
+### ✅ Prerequisites
+
+| Requirement | Notes |
+|---|---|
+| [![Node](https://img.shields.io/badge/Node.js-20_LTS-339933?logo=node.js)](https://nodejs.org/) | Node 20 LTS or later |
+| [![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?logo=mongodb)](https://www.mongodb.com/) | Local or Atlas — or `npm run db:local` for a dev database |
+| ![Git](https://img.shields.io/badge/Git-2.x-F05032?logo=git) | Any recent build |
+
+### 1️⃣ Clone & install
 
 ```bash
-# Clone the repository
 git clone https://github.com/Anikesh-Jain/JalDrishti.git
 cd JalDrishti
 
-# Install backend dependencies
-cd backend && npm install && cd ..
+# Backend dependencies
+cd backend  && npm install && cd ..
 
-# Install frontend dependencies
+# Frontend dependencies
 cd frontend && npm install && cd ..
+```
 
-# Configure environment
+### 2️⃣ Configure the environment
+
+```bash
 cp backend/.env.example backend/.env
-# Edit backend/.env with your MongoDB URI, JWT secret, etc.
+```
 
-# Seed the database (creates prototype node + default thresholds)
-npm run seed
+Edit `backend/.env` — the essentials:
 
-# Provision an admin account (interactive)
+| Variable | Purpose |
+|----------|---------|
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | JWT signing secret — **hard failure in production** if missing or left at the default |
+| `INITIAL_ADMIN_PASSWORD` | Required by the seeder; no default admin password exists |
+| `SIMULATOR_ENABLED` | `true` starts the backend water simulator with the server |
+| `BLYNK_WEBHOOK_SECRET` | Shared secret for the Blynk webhook (constant-time compared) |
+| `CLIENT_URL` | CORS origin allowlist (comma-separated); no wildcard `*.vercel.app` allowance |
+
+The full annotated list lives in [`backend/.env.example`](backend/.env.example).
+
+### 3️⃣ Seed the baseline
+
+```bash
+# Thresholds (incl. TDS permissible max 2000), the four supply-point nodes,
+# and the admin account. Device keys are generated randomly and stored hashed —
+# never committed. No readings or alerts are fabricated by the seeder.
+INITIAL_ADMIN_PASSWORD='choose-a-strong-password' npm run seed
+
+# Optional: provision an additional admin interactively
 node scripts/provision_admin.js
 ```
 
-### Run
+### 4️⃣ Run
 
 ```bash
-# Terminal 1: Start backend
-npm run dev:backend
-
-# Terminal 2: Start frontend
-npm run dev:frontend
+npm run dev:backend    # Express API + simulator ticker → http://localhost:5000
+npm run dev:frontend   # Vite dev server             → http://localhost:5173
 ```
 
-- **Frontend:** http://localhost:5173
-- **Backend API:** http://localhost:5000
-- **Health Check:** http://localhost:5000/health
+| Surface | URL |
+|---|---|
+| Frontend app | `http://localhost:5173` |
+| Backend API | `http://localhost:5000` |
+| Health check | `http://localhost:5000/health` |
 
-### Test
+With `SIMULATOR_ENABLED=true`, the simulator starts with the server and backfills up to 24 h of
+readings — dashboards are populated on first load and values refresh every minute, surviving page
+reloads.
+
+### 5️⃣ Test & build
 
 ```bash
-npm test
-# Runs 19 test suites with 234 automated tests
+npm test        # 21 automated suites (see Testing below)
+npm run build   # frontend production bundle in frontend/dist
 ```
 
-### Production Build
+<br>
 
-```bash
-npm run build:frontend
-```
-
----
-
-## Project Structure
+## 📁 Project structure
 
 ```
 JalDrishti/
 ├── backend/
-│   ├── server.js               # Express server entry point
+│   ├── server.js                    # Server entry: DB connect, listen, start simulator
 │   └── src/
-│       ├── config/             # Database & environment configuration
-│       ├── controllers/        # Route handlers (auth, sensor, alerts, etc.)
-│       ├── middleware/         # Auth, RBAC, rate limiting, error handling
-│       ├── models/            # Mongoose schemas (User, Reading, Alert, etc.)
-│       ├── routes/            # Express route definitions
-│       ├── services/          # Business logic (thresholds, SMS, AI screening)
-│       ├── utils/             # JWT, password hashing, device key utilities
-│       └── validators/        # Request payload validation
+│       ├── app.js                   # Express app, CORS allowlist, route mounting
+│       ├── config/                  # env validation (throws in prod), DB connection
+│       ├── controllers/             # auth, sensor, alerts, reports, hardware, …
+│       ├── inference/               # impurityEngine.js — probable-cause screening
+│       ├── middleware/              # auth, RBAC, device auth, rate limits, errors
+│       ├── models/                  # User, SensorNode, Reading, Threshold, Alert,
+│       │                             # Notification, ImageCheck, ContactInquiry, SimState
+│       ├── routes/                  # REST routes incl. publicRoutes, simulatorRoutes
+│       ├── services/                # thresholds, alerts, notifications, SMS, screening
+│       ├── simulator/               # waterModel, simulatorService, confirm
+│       ├── utils/                   # JWT, passwords, device keys (SHA-256 + bcrypt)
+│       └── validators/              # sensor / threshold / notification payloads
 ├── frontend/
-│   ├── public/                # Static assets (images, favicon)
+│   ├── public/images/               # hero, pipeline and sample photography
 │   └── src/
-│       ├── components/        # Reusable UI components
-│       ├── context/           # React Context (Auth)
-│       ├── hooks/             # Custom hooks
-│       ├── layouts/           # App shell (Sidebar, Header, Footer, Auth)
-│       ├── pages/             # Route pages (Home, Dashboard, Admin, etc.)
-│       ├── services/          # API client
-│       └── styles/            # Global CSS & Tailwind config
+│       ├── components/              # dashboard/, insight/, common/, charts/, map/, …
+│       ├── context/                 # AuthContext, AlertContext
+│       ├── hooks/                   # useStations, useLiveMonitoring, useReports, …
+│       ├── layouts/                 # Sidebar, Header (source chip), Footer, shells
+│       ├── pages/                   # Home, FAQ/Privacy/Terms, dashboards, trends,
+│       │                             # map, alerts, reports, devices, screening
+│       └── services/api.js          # typed API client (public, simulator, …)
 ├── firmware/
-│   ├── JalDrishti_ESP32_ReadyMade.ino  # ESP32-S3 production firmware
-│   └── README.md              # Hardware setup guide
-├── scripts/                   # Database seeding & utilities
-├── tests/                     # 19 automated test suites
-├── docs/                      # Implementation docs & security audit
-└── package.json               # Root workspace scripts
+│   ├── JalDrishti_ESP32_ReadyMade.ino   # ESP32-S3 firmware (device key placeholder)
+│   └── README.md                        # hardware specification & setup guide
+├── scripts/                         # seed, provision admin, local DB, maintenance
+├── tests/                           # 21 automated suites + shared test context
+├── docs/                            # implementation plan/decisions, security audit,
+│                                     # testing notes, and the SVG previews above
+└── package.json                     # workspace scripts
 ```
 
----
+<br>
 
-## API Endpoints
+## 🔌 API surface
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| `GET` | `/health` | Public | Service health check |
-| `POST` | `/api/auth/register` | Public | User registration |
-| `POST` | `/api/auth/login` | Public | User login |
-| `POST` | `/api/auth/google` | Public | Google OAuth login |
-| `GET` | `/api/auth/me` | JWT | Current user profile |
-| `POST` | `/api/sensor/readings` | Device Key | Ingest sensor telemetry |
-| `GET` | `/api/sensors/readings` | JWT | Historical readings |
-| `GET` | `/api/thresholds` | Admin | Threshold configuration |
-| `PUT` | `/api/thresholds/:param` | Admin | Update thresholds |
-| `GET` | `/api/alerts` | JWT | Alert history |
-| `POST` | `/api/image-checks/screen` | JWT | AI image screening |
-| `GET` | `/api/reports/readings` | JWT | Reading reports & CSV |
-| `GET` | `/api/sensor/nodes` | JWT | Sensor node locations |
-| `POST` | `/api/hardware/claim` | JWT | Claim a device |
-| `POST` | `/api/contact` | Public | Contact inquiry |
+| `GET` | `/health` | Public | Service and database health check |
+| `GET` | `/api/public/overview` | Public | Read-only station snapshot: latest reading, parameter statuses, events, history, cached insight |
+| `POST` | `/api/auth/register` | Public | Citizen registration (8+ character password) |
+| `POST` | `/api/auth/login` | Public | Email/password login → JWT |
+| `POST` | `/api/auth/google` | Public | Google OAuth 2.0 ID-token login |
+| `GET` | `/api/auth/me` | JWT | Current profile |
+| `POST` | `/api/sensor/readings` | Device key | Ingest validated telemetry (`source: device`) |
+| `POST` | `/api/hardware/blynk-webhook` | `X-Webhook-Secret` | Blynk webhook ingestion with constant-time secret check |
+| `GET` | `/api/sensor/readings/latest` | JWT | Latest reading with server-computed statuses |
+| `GET` | `/api/sensor/readings/history?range=24h\|7d\|30d` | JWT | Bucketed (≤ 300 buckets) aggregated history |
+| `GET` | `/api/sensor/nodes` | JWT | Supply-point registry for the map |
+| `GET` · `PUT` | `/api/thresholds`, `/api/thresholds/:parameter` | Admin | Reference-band configuration |
+| `GET` | `/api/alerts` · `/active` · `/history` · `/:id` | JWT | Alert feeds and detail (`PATCH /:id/ack` for admins) |
+| `POST` | `/api/simulator/event` | Admin | Queue a rain or discharge demo event (HTTP 202) |
+| `GET` | `/api/reports/readings` · `/alerts` | JWT | JSON and RFC 4180 CSV reports with Source / Probable Cause / Confidence |
+| `POST` | `/api/image-checks/screen` | JWT | Gemini Vision water-photo screening |
+| `GET` | `/api/notifications` · `/config` | JWT / Admin | Notification audit log and SMS configuration |
+| `POST` | `/api/hardware/claim` | JWT | Claim a device with its physical claim code — no universal fallback |
+| `POST` | `/api/contact` | Public | Contact inquiry submission |
 
----
+<br>
 
-## Environment Variables
+## 🔑 Environment variables
 
-See [`backend/.env.example`](backend/.env.example) for the complete list. Key variables:
+<details>
+<summary><b>Full annotated list</b> — see <a href="backend/.env.example"><code>backend/.env.example</code></a></summary>
 
-| Variable | Description |
-|----------|-------------|
+| Variable | Purpose |
+|----------|---------|
 | `MONGODB_URI` | MongoDB connection string |
-| `JWT_SECRET` | JWT signing secret (min 32 chars) |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `SMS_PROVIDER` | SMS gateway (`mock` / `twilio` / `fast2sms`) |
-| `GEMINI_API_KEY` | Google Gemini Vision API key |
+| `JWT_SECRET` | JWT signing secret — production hard-fails on missing/default |
+| `JWT_EXPIRES_IN` | Session lifetime (default `24h`) |
+| `SIMULATOR_ENABLED` | `true` starts the backend water simulator |
+| `INITIAL_ADMIN_PASSWORD` | Required by the seeder; citizens seed with random passwords |
+| `BLYNK_WEBHOOK_SECRET` | Shared secret for the Blynk webhook |
+| `CLIENT_URL` | CORS origin allowlist (comma-separated) |
+| `GOOGLE_CLIENT_ID` / `ADMIN_EMAIL` | Google OAuth client and server-verified admin recognition |
+| `SMS_PROVIDER` | `mock` / `twilio` / `fast2sms` (+ `SMS_API_KEY`, `SMS_RECIPIENT`) |
+| `GEMINI_API_KEY` | Gemini Vision key for image screening |
+| `ALERT_DEBOUNCE_WINDOW_MS` | Alert deduplication window |
+| `RATE_LIMIT_*`, `BODY_LIMIT` | Rate-limit windows and body-size caps |
 
----
+</details>
 
-## Testing
+<br>
 
-The project includes 19 comprehensive test suites covering:
+## 🧪 Testing
 
-- Authentication & JWT lifecycle
-- RBAC authorization enforcement
-- Sensor data ingestion & validation
-- Threshold evaluation engine
-- Alert lifecycle & deduplication
-- SMS notification dispatch
-- Historical data queries
-- Map node visualization
-- Report & CSV export
-- Admin settings management
-- AI image screening pipeline
-- Security regression checks
-- API contract verification
-- Frontend route & build verification
-- Full end-to-end integration
-- Hardware onboarding & diagnostics
-- Contact inquiry management
-- User management
+`npm test` executes the consolidated runner (`tests/runner.js`) against an isolated `jaldrishti_test`
+database. **21 suites** cover:
 
----
+| Suite family | Suites |
+|---|---|
+| Identity & access | Authentication · RBAC · User management |
+| Telemetry & engine | Sensor ingestion · Thresholds (incl. Caution band) · Alerts · Notifications · History · Alert history |
+| Simulator & insight | **Probable-cause inference** (12 scenarios + frozen-sensor/pH-jump guards) · **Simulator & public overview** (model ranges, tick persistence, bucketed history, event authorization) |
+| Surfaces & exports | Map nodes · Reports & CSV · Admin settings · AI screening · Frontend routing & bundle |
+| Assurance | Security regression (webhook secret, CORS, rate limits, error sanitization) · API contract · Full integration · Contact inquiries · Hardware claiming |
 
-## Hardware
+<br>
 
-JalDrishti uses a factory-sealed ESP32-S3 inline pipeline monitor with:
+## 🔩 Hardware
 
-- **pH Sensor** — Analog glass electrode with ADS1115 ADC
-- **Turbidity Sensor** — Infrared nephelometric module
-- **TDS Sensor** — Dual-probe conductivity sensor
-- **Temperature Sensor** — DS18B20 waterproof digital probe
+The designed appliance is a factory-sealed ESP32-S3 inline pipeline monitor — no citizen-assembled
+electronics — measuring exactly the four monitored parameters:
 
-See [`firmware/README.md`](firmware/README.md) for hardware specifications and setup.
+| Probe | Component |
+|---|---|
+| **pH** | Analog glass electrode with ADS1115 ADC |
+| **Turbidity** | Infrared nephelometric module |
+| **TDS** | Dual-probe conductivity sensor |
+| **Temperature** | DS18B20 waterproof digital probe |
 
----
+Device keys are generated per seed as random 24-byte hex values and stored only as hashes; the firmware
+sketch carries a placeholder instead of any real key. Claiming requires the physical claim code — there
+is no universal fallback. Full specifications and the flashing procedure live in
+[`firmware/README.md`](firmware/README.md).
 
-## Academic Context
+<br>
+
+## 🎓 Academic context
 
 | Detail | Value |
 |--------|-------|
-| **Course** | CS506 — Minor Project I |
+| **Course** | CS508 — Minor Project I |
 | **Session** | July – December 2026 |
 | **Institution** | Acropolis Institute of Technology and Research, Indore, MP |
 | **Team** | Group 2 |
 
+<br>
+
+## ⚖️ License
+
+Developed for academic purposes as part of a university minor project. All rights reserved.
+
+<br>
+
 ---
 
-## License
-
-This project is developed for academic purposes as part of a university minor project. All rights reserved.
-
----
-
-> ⚠️ **Disclaimer:** JalDrishti is an academic research prototype. Sensor readings and AI screening results are advisory only and cannot confirm water is safe for drinking. For confirmation, laboratory testing by certified authorities is required.
+> ⚠️ **Disclaimer.** JalDrishti is an academic screening prototype. The current prototype uses a software
+> simulator in place of physical sensors, and the probable-cause engine is rule-based and unvalidated on
+> real water samples. Readings, statuses and insights are advisory only and cannot confirm that water is
+> safe to drink — confirm any advisory with an accredited laboratory test.

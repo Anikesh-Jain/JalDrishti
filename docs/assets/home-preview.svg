@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="Inter, sans-serif">
+  <defs>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c2a3a"/><stop offset="1" stop-color="#12496b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#BAE6FD"/><stop offset="1" stop-color="#DDF8E8"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#hero)"/>
+  <circle cx="760" cy="120" r="180" fill="#38BDF8" opacity="0.15"/>
+  <circle cx="820" cy="420" r="220" fill="#0284C7" opacity="0.12"/>
+  <text x="48" y="96" fill="#BAE6FD" font-size="13" font-weight="700" letter-spacing="2">WATER QUALITY MONITORING &amp; EARLY WARNING</text>
+  <text x="48" y="150" fill="#ffffff" font-size="40" font-weight="800">Cleaner Water,</text>
+  <text x="48" y="196" fill="url(#accent)" font-size="40" font-weight="800">Safer Tomorrow.</text>
+  <text x="48" y="238" fill="#e6f4ff" font-size="14">JalDrishti tracks pH, turbidity, TDS and temperature at Indore</text>
+  <text x="48" y="260" fill="#e6f4ff" font-size="14">supply points against IS 10500:2012 reference limits.</text>
+  <text x="48" y="292" fill="#9fd3ef" font-size="12.5" font-style="italic">The current prototype uses a software simulator in place of physical sensors.</text>
+  <rect x="48" y="322" rx="10" width="200" height="42" fill="#0284C7"/>
+  <text x="76" y="348" fill="#ffffff" font-size="13" font-weight="700">Explore the dashboard →</text>
+  <rect x="262" y="322" rx="10" width="150" height="42" fill="none" stroke="#ffffff" stroke-opacity="0.4"/>
+  <text x="290" y="348" fill="#ffffff" font-size="13" font-weight="600">How it works ↓</text>
+
+  <!-- Network overview preview card -->
+  <g transform="translate(560,120)">
+    <rect width="360" height="330" rx="16" fill="#ffffff" opacity="0.97"/>
+    <rect width="360" height="44" rx="16" fill="#F0FAFF"/>
+    <rect y="30" width="360" height="14" fill="#F0FAFF"/>
+    <text x="18" y="28" fill="#475569" font-size="11" font-weight="800" letter-spacing="1">NETWORK OVERVIEW</text>
+    <rect x="238" y="12" rx="10" width="106" height="22" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <circle cx="250" cy="23" r="3" fill="#94a3b8"/>
+    <text x="258" y="27" fill="#475569" font-size="9.5" font-weight="600">Source: Simulator</text>
+    <g font-size="10.5">
+      <rect x="14" y="58" rx="9" width="332" height="42" fill="#F0FAFF" stroke="#BAE6FD"/>
+      <text x="26" y="76" fill="#334155" font-weight="700">Station 1: Ward 12 supply point</text>
+      <rect x="252" y="64" rx="8" width="82" height="18" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <text x="272" y="77" fill="#047857" font-weight="800">Safe</text>
+      <text x="26" y="92" fill="#64748b" font-size="9">pH 7.32 · Turbidity 0.58 NTU · TDS 248 mg/L · 24.1 °C</text>
+
+      <rect x="14" y="108" rx="9" width="332" height="42" fill="#F0FAFF" stroke="#BAE6FD"/>
+      <text x="26" y="126" fill="#334155" font-weight="700">Station 2: Pipliyapala supply point</text>
+      <rect x="252" y="114" rx="8" width="82" height="18" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <text x="272" y="127" fill="#047857" font-weight="800">Safe</text>
+      <text x="26" y="142" fill="#64748b" font-size="9">pH 7.21 · Turbidity 0.71 NTU · TDS 312 mg/L · 24.6 °C</text>
+
+      <rect x="14" y="158" rx="9" width="332" height="42" fill="#F0FAFF" stroke="#BAE6FD"/>
+      <text x="26" y="176" fill="#334155" font-weight="700">Station 3: Khan River area supply point</text>
+      <rect x="246" y="164" rx="8" width="88" height="18" fill="#fffbeb" stroke="#fde68a"/>
+      <text x="262" y="177" fill="#B45309" font-weight="800">Caution</text>
+      <text x="26" y="192" fill="#64748b" font-size="9">pH 7.82 · Turbidity 1.74 NTU · TDS 528 mg/L · 25.0 °C</text>
+
+      <rect x="14" y="208" rx="9" width="332" height="42" fill="#F0FAFF" stroke="#BAE6FD"/>
+      <text x="26" y="226" fill="#334155" font-weight="700">Station 4: Sirpur Wetland supply point</text>
+      <rect x="252" y="214" rx="8" width="82" height="18" fill="#ecfdf5" stroke="#a7f3d0"/>
+      <text x="272" y="227" fill="#047857" font-weight="800">Safe</text>
+      <text x="26" y="242" fill="#64748b" font-size="9">pH 7.44 · Turbidity 0.63 NTU · TDS 231 mg/L · 23.9 °C</text>
+    </g>
+    <line x1="14" y1="266" x2="346" y2="266" stroke="#BAE6FD"/>
+    <text x="14" y="286" fill="#64748b" font-size="9.5">Most likely: no contamination pattern detected.</text>
+    <text x="14" y="304" fill="#94a3b8" font-size="9">Screening estimate — confirm with a lab test.</text>
+  </g>
+</svg>

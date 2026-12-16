@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="Inter, sans-serif">
+  <rect width="960" height="400" fill="#ffffff"/>
+  <text x="40" y="44" fill="#0f172a" font-size="20" font-weight="800">JalDrishti data pipeline — device or simulator, one truth path</text>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 z" fill="#0284C7"/>
+    </marker>
+  </defs>
+
+  <!-- sources -->
+  <g font-size="11">
+    <rect x="40" y="90" rx="12" width="220" height="92" fill="#F0FAFF" stroke="#BAE6FD"/>
+    <text x="58" y="116" fill="#0f172a" font-weight="800">ESP32-S3 inline probe</text>
+    <text x="58" y="134" fill="#64748b" font-size="10">pH · turbidity · TDS · temp</text>
+    <text x="58" y="150" fill="#64748b" font-size="10">x-device-key auth</text>
+    <text x="58" y="166" fill="#94a3b8" font-size="9" font-style="italic">designed hardware path</text>
+
+    <rect x="40" y="210" rx="12" width="220" height="92" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="58" y="236" fill="#0f172a" font-weight="800">Backend water simulator</text>
+    <text x="58" y="254" fill="#64748b" font-size="10">AR(1) wander + rain/discharge</text>
+    <text x="58" y="270" fill="#64748b" font-size="10">1 reading / minute / station</text>
+    <text x="58" y="286" fill="#94a3b8" font-size="9" font-style="italic">current prototype source</text>
+  </g>
+
+  <!-- ingestion -->
+  <g font-size="11">
+    <rect x="330" y="140" rx="12" width="200" height="110" fill="#ffffff" stroke="#0284C7"/>
+    <text x="348" y="168" fill="#0f172a" font-weight="800">Express ingestion API</text>
+    <text x="348" y="186" fill="#64748b" font-size="10">validation · rate limits</text>
+    <text x="348" y="202" fill="#64748b" font-size="10">source = device|simulator</text>
+    <text x="348" y="218" fill="#64748b" font-size="10">MongoDB Reading docs</text>
+    <text x="348" y="234" fill="#94a3b8" font-size="9">30-day TTL for simulated data</text>
+  </g>
+
+  <!-- engines -->
+  <g font-size="11">
+    <rect x="590" y="70" rx="12" width="180" height="86" fill="#ffffff" stroke="#047857"/>
+    <text x="606" y="96" fill="#0f172a" font-weight="800">Threshold engine</text>
+    <text x="606" y="114" fill="#64748b" font-size="10">Safe · Caution · Unsafe</text>
+    <text x="606" y="130" fill="#64748b" font-size="10">IS 10500:2012 bands</text>
+    <text x="606" y="146" fill="#94a3b8" font-size="9">status computed server-side</text>
+
+    <rect x="590" y="180" rx="12" width="180" height="86" fill="#ffffff" stroke="#B45309"/>
+    <text x="606" y="206" fill="#0f172a" font-weight="800">Impurity engine</text>
+    <text x="606" y="224" fill="#64748b" font-size="10">probable cause ranking</text>
+    <text x="606" y="240" fill="#64748b" font-size="10">evidence + lab test hint</text>
+    <text x="606" y="256" fill="#94a3b8" font-size="9">probe-fault guard</text>
+
+    <rect x="590" y="290" rx="12" width="180" height="86" fill="#ffffff" stroke="#B91C1C"/>
+    <text x="606" y="316" fill="#0f172a" font-weight="800">Alert lifecycle</text>
+    <text x="606" y="334" fill="#64748b" font-size="10">3-reading confirmation</text>
+    <text x="606" y="350" fill="#64748b" font-size="10">dedupe · resolve · notify</text>
+    <text x="606" y="366" fill="#94a3b8" font-size="9">SMS + dashboard records</text>
+  </g>
+
+  <!-- consumers -->
+  <g font-size="11">
+    <rect x="820" y="120" rx="12" width="112" height="210" fill="#F0FAFF" stroke="#BAE6FD"/>
+    <text x="836" y="148" fill="#0f172a" font-weight="800">Surfaces</text>
+    <text x="836" y="172" fill="#64748b" font-size="10">Home preview</text>
+    <text x="836" y="192" fill="#64748b" font-size="10">Dashboard</text>
+    <text x="836" y="212" fill="#64748b" font-size="10">Trends charts</text>
+    <text x="836" y="232" fill="#64748b" font-size="10">Station map</text>
+    <text x="836" y="252" fill="#64748b" font-size="10">Alerts feed</text>
+    <text x="836" y="272" fill="#64748b" font-size="10">Reports + CSV</text>
+    <text x="836" y="292" fill="#94a3b8" font-size="9">one Source chip,</text>
+    <text x="836" y="306" fill="#94a3b8" font-size="9">same values everywhere</text>
+  </g>
+
+  <line x1="260" y1="136" x2="328" y2="176" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="260" y1="256" x2="328" y2="214" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="530" y1="160" x2="588" y2="118" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="530" y1="195" x2="588" y2="215" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="530" y1="230" x2="588" y2="318" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="770" y1="112" x2="818" y2="180" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="770" y1="224" x2="818" y2="215" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="770" y1="330" x2="818" y2="268" stroke="#0284C7" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>
