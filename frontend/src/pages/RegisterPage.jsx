@@ -56,8 +56,8 @@ export default function RegisterPage() {
 
     if (!formData.password) {
       errors.password = 'Password is required';
-    } else if (formData.password.length < 6) {
-      errors.password = 'Password must be at least 6 characters long';
+    } else if (formData.password.length < 8) {
+      errors.password = 'Password must be at least 8 characters long';
     }
 
     if (!formData.confirmPassword) {
@@ -197,7 +197,7 @@ export default function RegisterPage() {
                 disabled={isSubmitting}
                 value={formData.password}
                 onChange={handleChange}
-                placeholder="Min 6 chars"
+                placeholder="Min 8 chars"
                 className={`w-full px-3.5 py-2.5 text-sm rounded-xl bg-[#F0FAFF] border ${
                   fieldErrors.password ? 'border-red-400 focus:border-red-400' : 'border-[#BAE6FD] focus:border-[#0EA5E9]'
                 } text-[#163344] placeholder-[#547181]/60 focus:outline-none focus:ring-1 focus:ring-[#0EA5E9] transition-all`}

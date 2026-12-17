@@ -7,6 +7,7 @@ import LoadingState from '../../components/feedback/LoadingState';
 import SourceChip from '../../components/common/SourceChip';
 import ProbableCause from '../../components/insight/ProbableCause';
 import useStations from '../../hooks/useStations';
+import useInsights from '../../hooks/useInsights';
 import { AlertTriangleIcon, CheckCircleIcon } from '../../components/common/Icons';
 
 function formatRelativeTime(date) {
@@ -25,6 +26,7 @@ export default function CitizenAlertsPage() {
   const { user } = useAuth();
   const { alerts, loading, error, readAlertIds, markAllAlertsAsRead, acknowledgeAlert, refreshAlerts } = useAlertContext();
   const { stations } = useStations(60000);
+  const insights = useInsights(60000);
   const isAdmin = user?.role === 'Admin';
 
   const [activeTab, setActiveTab] = useState('All');
@@ -32,9 +34,10 @@ export default function CitizenAlertsPage() {
 
   const insightByNode = useMemo(() => {
     const map = {};
-    stations.forEach((s) => { map[s.nodeId] = s.insight; });
+    stations.forEach((s) => { map[s.nodeId] = s.insight || insights[s.nodeId] || null; });
+    Object.entries(insights).forEach(([id, ins]) => { if (!map[id]) map[id] = ins; });
     return map;
-  }, [stations]);
+  }, [stations, insights]);
 
   const allFormattedAlerts = (alerts || []).map((a) => ({
     id: a._id || a.id,

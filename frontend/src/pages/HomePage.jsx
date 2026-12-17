@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import useStations from '../hooks/useStations';
+import useInsights from '../hooks/useInsights';
 import api from '../services/api';
 import SourceChip from '../components/common/SourceChip';
 import {
@@ -41,7 +42,17 @@ const STATUS_BADGE = {
 export default function HomePage() {
   const { user, isAuthenticated } = useAuth();
   const { stations, error, loading, refresh } = useStations(60000);
+  const insights = useInsights(60000);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [selectedParam, setSelectedParam] = useState('turbidity');
+
+  const PARAM_CONFIGS = {
+    turbidity: { label: 'Turbidity', unit: 'NTU', key: 'turbidity', color: '#0284C7', limitY: 5, limitLabel: '5 NTU limit' },
+    pH: { label: 'pH', unit: '', key: 'pH', color: '#059669', limitY: null, limitLabel: '6.5–8.5' },
+    tds: { label: 'TDS', unit: 'mg/L', key: 'tds', color: '#7C3AED', limitY: 500, limitLabel: '500 mg/L' },
+    temperature: { label: 'Temp', unit: '°C', key: 'temperature', color: '#F59E0B', limitY: 40, limitLabel: '40 °C' }
+  };
+  const pCfg = PARAM_CONFIGS[selectedParam];
 
   const [contactForm, setContactForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [contactLoading, setContactLoading] = useState(false);
@@ -54,10 +65,18 @@ export default function HomePage() {
   );
 
   const chartData = useMemo(
-    () => (selected?.history || []).map((r) => ({
-      time: new Date(r.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      turbidity: typeof r.turbidity === 'number' ? r.turbidity : null
-    })),
+    () => {
+      const hist = selected?.history || [];
+      // show at most 30 points so labels fit
+      const step = Math.max(1, Math.ceil(hist.length / 30));
+      return hist.filter((_, i) => i % step === 0 || i === hist.length - 1).map((r) => ({
+        time: new Date(r.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        turbidity: typeof r.turbidity === 'number' ? r.turbidity : null,
+        pH: typeof r.pH === 'number' ? r.pH : null,
+        tds: typeof r.tds === 'number' ? Math.round(r.tds) : null,
+        temperature: typeof r.temperature === 'number' ? r.temperature : null
+      }));
+    },
     [selected]
   );
 
@@ -174,6 +193,11 @@ export default function HomePage() {
                     {selected.insight.summary}
                   </p>
                 )}
+                {!selected?.insight && insights[selected?.nodeId]?.hypotheses?.length > 0 && (
+                  <p className="text-[11px] text-slate-500 border-t border-[#BAE6FD] pt-2">
+                    {insights[selected.nodeId].summary}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -220,32 +244,62 @@ export default function HomePage() {
           </div>
 
           <div className="p-6 rounded-2xl bg-white border border-[#BAE6FD]">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">
-                Turbidity trend {selected ? `· ${selected.name || selected.nodeId}` : ''}
-              </h3>
-              <span className="text-[11px] text-slate-500">Last hour · dashed line marks the 5 NTU limit</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {pCfg.label} trend {selected ? `· ${selected.name || selected.nodeId}` : ''}
+                </h3>
+                <span className="text-[11px] text-slate-500">Last hour · dashed line marks the {pCfg.limitLabel}</span>
+              </div>
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 gap-0.5">
+                {Object.entries(PARAM_CONFIGS).map(([id, cfg]) => (
+                  <button
+                    key={id}
+                    onClick={() => setSelectedParam(id)}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors ${selectedParam === id ? 'bg-white text-[#0284C7] shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    {cfg.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="h-64 pt-4">
+            <div className="h-56 pt-4">
               {chartData.length === 0 ? (
                 <div className="h-full flex items-center justify-center text-xs text-slate-400">
                   {error ? "Couldn't load readings. Retry." : 'No readings recorded yet.'}
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 12, right: 15, left: -10, bottom: 5 }}>
+                  <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="homeTurbFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0284C7" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#0284C7" stopOpacity={0} />
+                      <linearGradient id={`homeParamFill-${selectedParam}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={pCfg.color} stopOpacity={0.25} />
+                        <stop offset="95%" stopColor={pCfg.color} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis dataKey="time" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} domain={[0, 'auto']} />
-                    <Tooltip formatter={(v) => [`${v} NTU`, 'Turbidity']} />
-                    <ReferenceLine y={5} stroke="#B91C1C" strokeDasharray="4 4" />
-                    <Area type="monotone" dataKey="turbidity" stroke="#0284C7" strokeWidth={2.5} fill="url(#homeTurbFill)" dot={false} isAnimationActive={false} />
+                    <XAxis
+                      dataKey="time"
+                      stroke="#94a3b8"
+                      fontSize={10}
+                      tickLine={false}
+                      interval="preserveStartEnd"
+                      tick={{ fill: '#94a3b8' }}
+                    />
+                    <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} domain={['auto', 'auto']} width={40} />
+                    <Tooltip formatter={(v) => [`${v}${pCfg.unit ? ` ${pCfg.unit}` : ''}`, pCfg.label]} />
+                    {pCfg.limitY !== null && (
+                      <ReferenceLine y={pCfg.limitY} stroke="#B91C1C" strokeDasharray="4 4" />
+                    )}
+                    <Area
+                      type="monotone"
+                      dataKey={pCfg.key}
+                      stroke={pCfg.color}
+                      strokeWidth={2}
+                      fill={`url(#homeParamFill-${selectedParam})`}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               )}

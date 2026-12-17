@@ -90,8 +90,8 @@ export default function Footer() {
             <h4 className="text-xs font-bold text-[#1E293B] uppercase tracking-wider mb-3">Resources</h4>
             <ul className="space-y-2 text-xs text-[#475569]">
               <li><a href="/#docs" className="hover:text-[#0284C7] transition-colors">Documentation</a></li>
-              <li><a href="/#help" className="hover:text-[#0284C7] transition-colors">User Guide</a></li>
-              <li><a href="/#docs" className="hover:text-[#0284C7] transition-colors">API Reference</a></li>
+              <li><Link to="/faq" className="hover:text-[#0284C7] transition-colors">User Guide / FAQ</Link></li>
+              <li><a href="/#overview" className="hover:text-[#0284C7] transition-colors">API Overview</a></li>
               <li><Link to="/faq" className="hover:text-[#0284C7] transition-colors">FAQ</Link></li>
             </ul>
           </div>
@@ -100,7 +100,7 @@ export default function Footer() {
           <div>
             <h4 className="text-xs font-bold text-[#1E293B] uppercase tracking-wider mb-3">Support</h4>
             <ul className="space-y-2 text-xs text-[#475569]">
-              <li><a href="/#help" className="hover:text-[#0284C7] transition-colors">Help Center</a></li>
+              <li><Link to="/faq" className="hover:text-[#0284C7] transition-colors">Help Center</Link></li>
               <li><a href="/#contact" className="hover:text-[#0284C7] transition-colors">Contact Us</a></li>
               <li><Link to="/privacy" className="hover:text-[#0284C7] transition-colors">Privacy Policy</Link></li>
               <li><Link to="/terms" className="hover:text-[#0284C7] transition-colors">Terms of Service</Link></li>

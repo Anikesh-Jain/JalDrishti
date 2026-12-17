@@ -64,7 +64,7 @@ const RULES = [
     parts: [['turbHigh', 0.25, 'turbidity is high'], ['tdsUp', 0.25, 'TDS is above normal'], ['pHMildLow', 0.2, 'pH is slightly acidic'], ['tempHigh', 0.15, 'water is warm'], ['sudden', 0.15, 'the change was fast']],
     test: 'Test for E. coli or coliforms, ammonia and BOD. These four sensors cannot confirm sewage.' },
   { id: 'runoff', label: 'Rain runoff or suspended silt', cap: 0.9,
-    gate: (f) => f.turbHigh > 0.3 && f.tdsDown > 0.2,
+    gate: (f) => f.turbHigh > 0.3,
     parts: [['turbHigh', 0.45, 'turbidity is high'], ['tdsDown', 0.25, 'TDS fell (dilution by rain)'], ['turbSpike', 0.2, 'turbidity rose quickly'], ['pHNormal', 0.1, 'pH is normal']],
     test: 'Check rainfall and inlet condition; let settle and retest.' },
   { id: 'pipe_sediment', label: 'Pipeline sediment or rust disturbed (flushing, supply restart)', cap: 0.75,

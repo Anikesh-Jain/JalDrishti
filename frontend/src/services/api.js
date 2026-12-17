@@ -179,6 +179,11 @@ const api = {
   },
 
 
+  insight: {
+    all: () => request('/insight'),
+    byNode: (nodeId) => request(`/insight/${encodeURIComponent(nodeId)}`)
+  },
+
   // Unauthenticated read-only station overview (home page + dashboards)
   public: {
     overview: () => request('/public/overview')

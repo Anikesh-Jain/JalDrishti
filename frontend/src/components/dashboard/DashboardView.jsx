@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import useStations from '../../hooks/useStations';
 import useHistoricalReadings from '../../hooks/useHistoricalReadings';
+import useInsights from '../../hooks/useInsights';
 import { useAlertContext } from '../../context/AlertContext';
 import { useAuth } from '../../context/AuthContext';
 import SourceChip from '../common/SourceChip';
@@ -61,6 +62,9 @@ function Sparkline({ values = [] }) {
   );
 }
 
+// Fix 1: Thin out X-axis ticks so AM/PM labels don't pile up
+// (kept for reference — we now use interval="preserveStartEnd" on XAxis)
+
 function stationStatus(station) {
   if (!station) return 'Offline';
   if (station.status === 'Offline') return 'Offline';
@@ -108,6 +112,7 @@ export default function DashboardView({ isAdmin = false }) {
   const { stations, error, loading, refresh } = useStations();
   const { activeAlerts } = useAlertContext();
   const { user } = useAuth();
+  const insightsFromApi = useInsights(60000);
 
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [param, setParam] = useState('turbidity');
@@ -153,10 +158,13 @@ export default function DashboardView({ isAdmin = false }) {
   }, [selected?.latest]);
 
   const insightByNode = useMemo(() => {
+    // Prefer the richer insight embedded in the public overview; fall back to the dedicated hook
     const map = {};
-    stations.forEach((s) => { map[s.nodeId] = s.insight; });
+    stations.forEach((s) => { map[s.nodeId] = s.insight || insightsFromApi[s.nodeId] || null; });
+    // Also include any node covered only by the hook
+    Object.entries(insightsFromApi).forEach(([id, ins]) => { if (!map[id]) map[id] = ins; });
     return map;
-  }, [stations]);
+  }, [stations, insightsFromApi]);
 
   const alertsForView = useMemo(() => activeAlerts.slice(0, 6), [activeAlerts]);
 
@@ -227,20 +235,21 @@ export default function DashboardView({ isAdmin = false }) {
                 onClick={() => setSelectedNodeId(s.nodeId)}
                 className={`text-left p-4 rounded-xl border bg-white hover:border-sky-300 transition-colors ${active ? 'border-sky-400 ring-1 ring-sky-100' : 'border-slate-200'}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900 leading-snug">{s.name || s.nodeId}</span>
-                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold shrink-0 ${STATUS_TEXT[st]}`}>
+                {/* Show only name + status — no sparkline label text */}
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <span className="text-xs font-bold text-slate-900 leading-snug line-clamp-2 min-w-0 flex-1">{s.name || s.nodeId}</span>
+                  <span className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${STATUS_TEXT[st]}`}>
                     <span className={`w-2 h-2 rounded-full ${STATUS_DOT[st]}`} aria-hidden="true" />
-                    {st}
+                    <span className="whitespace-nowrap">{st}</span>
                   </span>
                 </div>
+                <p className="text-[10px] text-slate-400 mt-1 truncate">{s.location?.address || ''}</p>
                 {probeFault && (
-                  <p className="mt-2 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-semibold">
-                    Check sensor
+                  <p className="mt-2 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-800 font-semibold">
+                    ⚠ Check sensor
                   </p>
                 )}
-                <div className="mt-3">
-                  <span className="text-[10px] text-slate-400">Turbidity (last hour)</span>
+                <div className="mt-2">
                   <Sparkline values={(s.history || []).map((r) => r.turbidity)} />
                 </div>
               </button>
@@ -320,8 +329,15 @@ export default function DashboardView({ isAdmin = false }) {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="time" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} domain={paramConfig.domain} />
+                <XAxis
+                  dataKey="time"
+                  stroke="#94a3b8"
+                  fontSize={10}
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                  tick={{ fill: '#94a3b8' }}
+                />
+                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} domain={paramConfig.domain} width={42} />
                 <Tooltip formatter={(v) => [`${v}${paramConfig.unit ? ` ${paramConfig.unit}` : ''}`, paramConfig.label]} />
                 {/* Safe band */}
                 <ReferenceArea

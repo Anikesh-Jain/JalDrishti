@@ -1,9 +1,9 @@
 import React from 'react';
-import AppLayout from '../layouts/AppLayout';
+import SimpleLayout from '../layouts/SimpleLayout';
 
 export default function PrivacyPage() {
   return (
-    <AppLayout>
+    <SimpleLayout>
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-4">
         <h1 className="text-3xl font-bold text-slate-900">Privacy policy</h1>
         <p className="text-xs text-slate-600 leading-relaxed">
@@ -19,6 +19,6 @@ export default function PrivacyPage() {
           You may request deletion of your account and associated submissions at any time by contacting the team.
         </p>
       </div>
-    </AppLayout>
+    </SimpleLayout>
   );
 }

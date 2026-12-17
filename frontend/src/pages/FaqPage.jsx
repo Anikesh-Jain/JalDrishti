@@ -1,5 +1,5 @@
 import React from 'react';
-import AppLayout from '../layouts/AppLayout';
+import SimpleLayout from '../layouts/SimpleLayout';
 
 const FAQS = [
   {
@@ -34,8 +34,8 @@ const FAQS = [
 
 export default function FaqPage() {
   return (
-    <AppLayout>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-6">
+    <SimpleLayout>
+      <div className="max-w-3xl mx-auto space-y-6">
         <h1 className="text-3xl font-bold text-slate-900">Frequently asked questions</h1>
         <div className="space-y-3">
           {FAQS.map((f) => (
@@ -46,6 +46,6 @@ export default function FaqPage() {
           ))}
         </div>
       </div>
-    </AppLayout>
+    </SimpleLayout>
   );
 }

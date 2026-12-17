@@ -181,8 +181,15 @@ export default function CitizenTrendsPage() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                        <XAxis dataKey="time" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                        <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} domain={cfg.domain} />
+                        <XAxis
+                          dataKey="time"
+                          stroke="#94a3b8"
+                          fontSize={10}
+                          tickLine={false}
+                          interval="preserveStartEnd"
+                          tick={{ fill: '#94a3b8' }}
+                        />
+                        <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} domain={cfg.domain} width={42} />
                         <Tooltip formatter={(v) => [`${v}${cfg.unit ? ` ${cfg.unit}` : ''}`, cfg.label]} />
                         <ReferenceArea y1={cfg.band[0]} y2={cfg.band[1]} fill="#047857" fillOpacity={0.06} strokeOpacity={0} ifOverflow="extendDomain" />
                         {cfg.limits.map((limit) => (

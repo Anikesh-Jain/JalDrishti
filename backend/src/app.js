@@ -139,6 +139,9 @@ app.use('/api/public', require('./routes/publicRoutes'));
 // Simulator admin controls
 app.use('/api/simulator', require('./routes/simulatorRoutes'));
 
+// Probable-cause insight (unauthenticated read-only)
+app.use('/api/insight', require('./routes/insightRoutes'));
+
 // Modular 404 handler for unmatched routes
 app.use(notFoundHandler);
 
