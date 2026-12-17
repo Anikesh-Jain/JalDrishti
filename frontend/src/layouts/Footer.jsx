@@ -10,7 +10,7 @@ import api from '../services/api';
  * - Oceanic water ripple texture backdrop
  * - JalDrishti logo & tagline
  * - Navigation columns (About, Monitoring, Resources, Support)
- * - Academic attribution: JalDrishti — CS506 Minor Project, Acropolis Institute of Technology and Research, Indore
+ * - Academic attribution: JalDrishti — CS508 Minor Project, Acropolis Institute of Technology and Research, Indore
  * - Live backend API status pill
  * - Statutory public health advisory
  */

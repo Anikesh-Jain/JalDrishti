@@ -116,6 +116,7 @@ export default function DashboardView({ isAdmin = false }) {
 
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [param, setParam] = useState('turbidity');
+  const [chartRange, setChartRange] = useState('24h');
   const [eventMsg, setEventMsg] = useState('');
   const [triggering, setTriggering] = useState(false);
   const [flashKeys, setFlashKeys] = useState({});
@@ -125,9 +126,15 @@ export default function DashboardView({ isAdmin = false }) {
     [stations, selectedNodeId]
   );
 
-  const { data: trendData, loading: trendLoading, error: trendError, refetch: refetchTrend } = useHistoricalReadings({
-    nodeId: selected?.nodeId
+  const { data: trendData, loading: trendLoading, error: trendError, refetch: refetchTrend, setSelectedRange: setTrendRange } = useHistoricalReadings({
+    nodeId: selected?.nodeId,
+    initialRange: chartRange
   });
+
+  // Keep the hook's range in sync when user picks a different range button
+  useEffect(() => {
+    if (setTrendRange) setTrendRange(chartRange);
+  }, [chartRange, setTrendRange]);
 
   const updatedAgo = useUpdatedAgo(selected?.latest?.timestamp);
 
@@ -292,7 +299,20 @@ export default function DashboardView({ isAdmin = false }) {
               Shaded band marks the Safe range; the dashed line is the limit.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Time range selector */}
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              {['24h', '7d', '30d'].map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setChartRange(r)}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${chartRange === r ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  {r.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {/* Parameter selector */}
             <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
               {Object.entries(PARAMS).map(([id, cfg]) => (
                 <button

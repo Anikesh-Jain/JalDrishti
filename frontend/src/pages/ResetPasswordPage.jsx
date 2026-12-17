@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
 
             <div>
               <label className="block text-xs font-semibold text-[#163344] mb-1.5" htmlFor="password">
-                New Password (min 6 characters)
+                New Password (min 8 characters)
               </label>
               <input
                 id="password"
