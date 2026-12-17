@@ -319,22 +319,38 @@ export default function HomePage() {
               rule-based water model — not invented in the browser.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF]">
-              <Stage1SensorVisual />
-              <p className="text-xs text-[#64748B] mt-2">1 · Inline probe measures pH, turbidity, TDS and temperature.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF] flex flex-col">
+              <div className="w-full overflow-hidden rounded-xl">
+                <Stage1SensorVisual className="w-full h-auto" />
+              </div>
+              <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
+                <strong className="text-[#334155]">1 ·</strong> Inline probe measures pH, turbidity, TDS and temperature.
+              </p>
             </div>
-            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF]">
-              <Stage2WifiBlynkVisual />
-              <p className="text-xs text-[#64748B] mt-2">2 · Readings travel over Wi-Fi to the ingestion API.</p>
+            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF] flex flex-col">
+              <div className="w-full overflow-hidden rounded-xl">
+                <Stage2WifiBlynkVisual className="w-full h-auto" />
+              </div>
+              <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
+                <strong className="text-[#334155]">2 ·</strong> Readings travel over Wi-Fi to the ingestion API.
+              </p>
             </div>
-            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF]">
-              <Stage3BackendVisual />
-              <p className="text-xs text-[#64748B] mt-2">3 · The backend evaluates limits, raises alerts, and ranks probable causes.</p>
+            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF] flex flex-col">
+              <div className="w-full overflow-hidden rounded-xl">
+                <Stage3BackendVisual className="w-full h-auto" />
+              </div>
+              <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
+                <strong className="text-[#334155]">3 ·</strong> The backend evaluates limits, raises alerts, and ranks probable causes.
+              </p>
             </div>
-            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF]">
-              <Stage4WebAppVisual />
-              <p className="text-xs text-[#64748B] mt-2">4 · Dashboards, maps and reports present the same server-computed values.</p>
+            <div className="p-4 rounded-2xl border border-[#BAE6FD] bg-[#F0FAFF] flex flex-col">
+              <div className="w-full overflow-hidden rounded-xl">
+                <Stage4WebAppVisual className="w-full h-auto" />
+              </div>
+              <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
+                <strong className="text-[#334155]">4 ·</strong> Dashboards, maps and reports present the same server-computed values.
+              </p>
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
