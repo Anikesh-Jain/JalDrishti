@@ -44,12 +44,19 @@ export function AlertProvider({ children }) {
     setReadAlertIds(loadStoredReadIds(user));
   }, [user]);
 
-  // Fetch alerts from backend
+  // Fetch alerts from backend only when authenticated (avoids unauthenticated 401 on public pages)
   const refreshAlerts = useCallback(async () => {
+    if (!user) {
+      setAlerts(DEMO_ALERTS);
+      setIsDemo(true);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await api.alerts.getAll({ limit: 100 });
-      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
+      if (res?.data && Array.isArray(res.data)) {
         setAlerts(res.data);
         setIsDemo(false);
       } else {
@@ -62,11 +69,11 @@ export function AlertProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     refreshAlerts();
-  }, [refreshAlerts, user?._id, user?.role]);
+  }, [refreshAlerts]);
 
   // Mark an individual alert as read
   const markAlertAsRead = useCallback((alertId) => {
@@ -97,19 +104,24 @@ export function AlertProvider({ children }) {
     if (!alertId) return;
     try {
       await api.alerts.acknowledge(alertId);
-    } catch {
-      // Allow seamless local acknowledgment for demo simulated alerts
-      setAlerts((prev) =>
-        prev.map((a) =>
-          (a._id === alertId || a.id === alertId)
-            ? { ...a, status: 'Acknowledged', resolvedAt: new Date().toISOString() }
-            : a
-        )
-      );
+      markAlertAsRead(alertId);
+      await refreshAlerts();
+    } catch (err) {
+      if (isDemo) {
+        // Offline preview only: update local sample state
+        setAlerts((prev) =>
+          prev.map((a) =>
+            (a._id === alertId || a.id === alertId)
+              ? { ...a, status: 'Acknowledged', resolvedAt: new Date().toISOString() }
+              : a
+          )
+        );
+        markAlertAsRead(alertId);
+      } else {
+        throw err;
+      }
     }
-    markAlertAsRead(alertId);
-    await refreshAlerts();
-  }, [markAlertAsRead, refreshAlerts]);
+  }, [isDemo, markAlertAsRead, refreshAlerts]);
 
   // Compute unread alert count strictly from real alerts
   const unreadCount = useMemo(() => {

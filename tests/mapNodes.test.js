@@ -36,16 +36,16 @@ async function runMapNodesSuite() {
     });
     adminToken = generateToken({ userId: adminUser._id.toString(), role: adminUser.role });
 
-    const keyHash = await bcrypt.hash(`key_${suffix}`, 10);
     testNode = await models.SensorNode.create({
       nodeId: `NODE_MAP_${suffix}`,
       name: 'Map Station 1',
+      stationType: 'Lake Intake',
+      isVirtual: true,
       location: {
         latitude: 22.7196,
         longitude: 75.8577,
         address: 'Rajwada, Indore'
       },
-      deviceKeyHash: keyHash,
       status: 'Online',
       lastSeen: new Date()
     });

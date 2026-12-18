@@ -132,7 +132,7 @@ export default function LoginPage() {
             Sign In
           </h1>
           <p className="text-xs text-[#475569] mt-1">
-            Access IoT water quality telemetry & early warnings
+            Access simulated water quality telemetry &amp; early warnings
           </p>
         </div>
 

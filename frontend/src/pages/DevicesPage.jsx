@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AdminLayout from '../layouts/AdminLayout';
 import CitizenLayout from '../layouts/CitizenLayout';
@@ -9,12 +10,20 @@ import DemoBadge from '../components/common/DemoBadge';
 import { DEMO_STATIONS } from '../utils/demoData';
 import api from '../services/api';
 
+const STATION_TYPES = [
+  'Lake Intake',
+  'River Canal',
+  'Wetland Reservoir',
+  'Distribution Point',
+  'Virtual Station'
+];
+
 /**
- * JalDrishti IoT Device & Sensor Station Management Page
+ * JalDrishti Virtual Monitoring Stations Page
  *
- * Implements real station management with MongoDB persistence:
- * - Admin: Register new stations, update status/metadata, decommission stations
- * - Citizen: View verified station hardware topology and sensor telemetry health
+ * Manages virtual water-quality stations in MongoDB:
+ * - Admin: Register new virtual stations, update station type/status/coordinates, decommission stations
+ * - Citizen: View the 4 virtual monitoring stations, coordinates, monitored parameters, and simulation status
  */
 export default function DevicesPage() {
   const { user } = useAuth();
@@ -27,22 +36,23 @@ export default function DevicesPage() {
   const [error, setError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState('');
 
-  // Modal State for Add Station
+  // Modal State for Add Virtual Station
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [addNodeId, setAddNodeId] = useState('');
   const [addName, setAddName] = useState('');
+  const [addStationType, setAddStationType] = useState('Virtual Station');
   const [addLat, setAddLat] = useState('22.7196');
   const [addLng, setAddLng] = useState('75.8577');
   const [addAddress, setAddAddress] = useState('');
   const [addStatus, setAddStatus] = useState('Online');
-  const [addDeviceKey, setAddDeviceKey] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [addError, setAddError] = useState('');
 
-  // Modal State for Edit Station
+  // Modal State for Edit Virtual Station
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editNode, setEditNode] = useState(null);
   const [editName, setEditName] = useState('');
+  const [editStationType, setEditStationType] = useState('Virtual Station');
   const [editLat, setEditLat] = useState('');
   const [editLng, setEditLng] = useState('');
   const [editAddress, setEditAddress] = useState('');
@@ -54,7 +64,6 @@ export default function DevicesPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Load registered sensor stations from backend
   const fetchStations = async () => {
     setLoading(true);
     setError(null);
@@ -79,13 +88,12 @@ export default function DevicesPage() {
     fetchStations();
   }, []);
 
-  // Handle Register New Station (Admin-only)
   const handleCreateStation = async (e) => {
     e.preventDefault();
     setAddError('');
 
     if (!addNodeId.trim()) {
-      setAddError('Node ID is required.');
+      setAddError('Station Node ID is required.');
       return;
     }
     if (!addName.trim()) {
@@ -105,34 +113,34 @@ export default function DevicesPage() {
       await api.sensor.createNode({
         nodeId: addNodeId.trim().toUpperCase(),
         name: addName.trim(),
+        stationType: addStationType,
         location: {
           latitude: lat,
           longitude: lng,
           address: addAddress.trim()
         },
-        status: addStatus,
-        deviceKey: addDeviceKey.trim() || undefined
+        status: addStatus
       });
 
       setIsAddOpen(false);
       setAddNodeId('');
       setAddName('');
+      setAddStationType('Virtual Station');
       setAddAddress('');
-      setAddDeviceKey('');
-      setActionSuccess('Station registered successfully.');
+      setActionSuccess('Virtual station registered successfully.');
       setTimeout(() => setActionSuccess(''), 4000);
       await fetchStations();
     } catch (err) {
-      setAddError(err.message || 'Failed to register station.');
+      setAddError(err.message || 'Failed to register virtual station.');
     } finally {
       setIsAdding(false);
     }
   };
 
-  // Open Edit Modal
   const openEditModal = (node) => {
     setEditNode(node);
     setEditName(node.name || '');
+    setEditStationType(node.stationType || 'Virtual Station');
     setEditLat(node.location?.latitude !== null && node.location?.latitude !== undefined ? String(node.location.latitude) : '');
     setEditLng(node.location?.longitude !== null && node.location?.longitude !== undefined ? String(node.location.longitude) : '');
     setEditAddress(node.location?.address || '');
@@ -141,7 +149,6 @@ export default function DevicesPage() {
     setIsEditOpen(true);
   };
 
-  // Handle Update Station (Admin-only)
   const handleUpdateStation = async (e) => {
     e.preventDefault();
     setEditError('');
@@ -162,6 +169,7 @@ export default function DevicesPage() {
     try {
       await api.sensor.updateNode(editNode.nodeId, {
         name: editName.trim(),
+        stationType: editStationType,
         status: editStatus,
         location: {
           latitude: lat,
@@ -181,7 +189,6 @@ export default function DevicesPage() {
     }
   };
 
-  // Handle Decommission Station (Admin-only)
   const handleDeleteStation = async () => {
     if (!deleteTarget) return;
 
@@ -189,11 +196,11 @@ export default function DevicesPage() {
     try {
       await api.sensor.deleteNode(deleteTarget.nodeId);
       setDeleteTarget(null);
-      setActionSuccess(`Station ${deleteTarget.nodeId} decommissioned successfully.`);
+      setActionSuccess(`Virtual station ${deleteTarget.nodeId} removed successfully.`);
       setTimeout(() => setActionSuccess(''), 4000);
       await fetchStations();
     } catch (err) {
-      alert(`Failed to delete station: ${err.message}`);
+      setError(`Failed to remove station: ${err.message}`);
     } finally {
       setIsDeleting(false);
     }
@@ -202,12 +209,12 @@ export default function DevicesPage() {
   return (
     <Layout>
       <PageHeader
-        title="IoT Device & Sensor Stations"
-        description="Monitor ESP32-S3 sensor hardware topology, operational connectivity, and station deployment"
-        badge={<Badge variant="info" size="sm">Multi-Node Telemetry</Badge>}
+        title="Virtual Monitoring Stations"
+        description="Manage virtual Indore water-quality stations, simulation profiles, and parameter coverage"
+        badge={<Badge variant="info" size="sm">Software Simulation Network</Badge>}
         actions={
           <div className="flex items-center gap-2.5">
-            {isDemo && <DemoBadge size="sm" label="Simulated Fleet" />}
+            <DemoBadge size="sm" label={isDemo ? 'Preview Fleet' : 'Simulated Fleet'} />
             <Button
               variant="outline"
               size="sm"
@@ -224,26 +231,28 @@ export default function DevicesPage() {
                 onClick={() => setIsAddOpen(true)}
                 className="bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-xs"
               >
-                + Register Station
+                + Add Virtual Station
               </Button>
             )}
           </div>
         }
       />
 
-      {/* Demo Data Fallback Notice */}
-      {isDemo && (
-        <div className="my-4">
-          <DemoBadge
-            variant="banner"
-            message="Simulated Station Fleet: Displaying 4 calibrated Indore monitoring nodes. Registered live ESP32-S3 devices will automatically replace simulated stations."
-          />
-        </div>
-      )}
+      {/* Simulated Platform Banner */}
+      <div className="my-4">
+        <DemoBadge
+          variant="banner"
+          message={
+            isDemo
+              ? 'Simulated Station Preview: Displaying the 4 canonical virtual Indore water monitoring stations while backend data initializes.'
+              : 'Software-Only Virtual Stations: Readings across these virtual stations are generated continuously by the backend simulation engine and evaluated against BIS IS 10500:2012 limits.'
+          }
+        />
+      </div>
 
       {/* Action Success Banner */}
       {actionSuccess && (
-        <div className="my-4 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-medium flex items-center gap-2">
+        <div role="status" aria-live="polite" className="my-4 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-medium flex items-center gap-2">
           <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
@@ -251,7 +260,7 @@ export default function DevicesPage() {
         </div>
       )}
 
-      {/* Hardware Status Notice */}
+      {/* Software Simulation Architecture Notice */}
       <div className="my-6 p-4 bg-sky-50 border border-sky-200 rounded-xl flex items-start space-x-3 text-xs text-sky-900">
         <div className="p-1.5 bg-sky-100 rounded-lg text-sky-700 shrink-0 mt-0.5">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -260,11 +269,10 @@ export default function DevicesPage() {
         </div>
         <div className="space-y-1">
           <p className="font-semibold text-sky-950">
-            Hardware Verification & Deployment Architecture
+            Software-Simulated Water Quality Architecture
           </p>
           <p className="text-sky-800 leading-relaxed">
-            The telemetry ingestion engine (REST <code className="bg-sky-200/60 px-1 py-0.5 rounded font-mono">POST /api/sensor/readings</code>)
-            ingests multi-parameter sensor vectors in real time. Station configurations and operational statuses are persisted directly to MongoDB and monitored across all live dashboard surfaces.
+            JalDrishti models realistic diurnal and environmental telemetry for all four standardized parameters (pH, turbidity, TDS, and temperature) on a 30-second cycle, persisting every simulated reading in MongoDB for threshold evaluation, alerting, and reporting.
           </p>
         </div>
       </div>
@@ -272,55 +280,56 @@ export default function DevicesPage() {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <p className="text-xs text-slate-500 font-medium">Registered Stations</p>
+          <p className="text-xs text-slate-500 font-medium">Virtual Stations</p>
           <p className="text-2xl font-bold text-slate-900 mt-1">{stations.length}</p>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">ESP32-S3 Microcontroller Nodes</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Software-Simulated Nodes</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <p className="text-xs text-slate-500 font-medium">Online Stations</p>
+          <p className="text-xs text-slate-500 font-medium">Active Simulation</p>
           <p className="text-2xl font-bold text-emerald-600 mt-1">
             {stations.filter((s) => s.status === 'Online').length}
           </p>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Active Telemetry Ingestion</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Generating Live Readings</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <p className="text-xs text-slate-500 font-medium">Sensor Probes per Node</p>
-          <p className="text-2xl font-bold text-cyan-600 mt-1">4 Sensors</p>
+          <p className="text-xs text-slate-500 font-medium">Tracked Parameters</p>
+          <p className="text-2xl font-bold text-cyan-600 mt-1">4 Metrics</p>
           <span className="text-[11px] text-slate-400 mt-0.5 block">pH, Turbidity, TDS, Temp</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <p className="text-xs text-slate-500 font-medium">Ingestion Protocol</p>
-          <p className="text-2xl font-bold text-slate-800 mt-1">HTTPS / JSON</p>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Device-Key Authenticated</span>
+          <p className="text-xs text-slate-500 font-medium">Update Cadence</p>
+          <p className="text-2xl font-bold text-slate-800 mt-1">30 Seconds</p>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Auto-Scheduler Active</span>
         </div>
       </div>
 
       {/* Error state */}
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium mb-6">
+        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium mb-6">
           {error}
         </div>
       )}
 
-      {/* Stations List */}
+      {/* Virtual Stations List */}
       <div className="space-y-4">
         {loading && stations.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
             <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-xs text-slate-500">Loading sensor station inventory...</p>
+            <p className="text-xs text-slate-500">Loading virtual monitoring stations...</p>
           </div>
         ) : stations.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
-            <p className="text-sm font-semibold text-slate-700">No sensor stations registered yet.</p>
+            <p className="text-sm font-semibold text-slate-700">No virtual monitoring stations registered yet.</p>
             {isAdmin && (
               <button
+                type="button"
                 onClick={() => setIsAddOpen(true)}
                 className="mt-3 text-xs font-semibold text-cyan-600 hover:underline"
               >
-                Click here to register the first station
+                Click here to register a virtual station
               </button>
             )}
           </div>
@@ -334,7 +343,8 @@ export default function DevicesPage() {
                 <div className="flex items-center space-x-3.5">
                   <div className="w-10 h-10 rounded-xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-600 font-bold shrink-0">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                   </div>
                   <div>
@@ -350,8 +360,8 @@ export default function DevicesPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 self-start sm:self-auto">
-                  {isDemo && <DemoBadge size="xs" label="Simulated Node" />}
+                <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+                  <DemoBadge size="xs" label="Virtual Station" />
                   <span
                     className={`px-3 py-1 text-xs font-semibold rounded-full ${
                       st.status === 'Online'
@@ -363,6 +373,13 @@ export default function DevicesPage() {
                   >
                     &bull; {st.status}
                   </span>
+
+                  <Link
+                    to={`/citizen/trends?nodeId=${encodeURIComponent(st.nodeId)}`}
+                    className="px-2.5 py-1 text-xs font-semibold text-cyan-700 hover:bg-cyan-50 rounded-lg border border-cyan-200 transition-colors"
+                  >
+                    View Trends
+                  </Link>
 
                   {isAdmin && (
                     <div className="flex items-center gap-1.5">
@@ -378,7 +395,7 @@ export default function DevicesPage() {
                         onClick={() => setDeleteTarget(st)}
                         className="px-2.5 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition-colors"
                       >
-                        Decommission
+                        Remove
                       </button>
                     </div>
                   )}
@@ -388,8 +405,8 @@ export default function DevicesPage() {
               {/* Specifications Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 text-xs">
                 <div>
-                  <span className="text-slate-400 block mb-1">Microcontroller</span>
-                  <span className="font-semibold text-slate-800">ESP32-S3 Dual-Core</span>
+                  <span className="text-slate-400 block mb-1">Station Type</span>
+                  <span className="font-semibold text-slate-800">{st.stationType || 'Virtual Station'}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block mb-1">Coordinates</span>
@@ -398,13 +415,15 @@ export default function DevicesPage() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-1">Attached Probes</span>
-                  <span className="font-semibold text-slate-800">pH, Turbidity, TDS, Temp</span>
+                  <span className="text-slate-400 block mb-1">Active Scenario</span>
+                  <span className="font-semibold text-cyan-700 capitalize">
+                    {(st.activeScenario || 'normal').replace(/_/g, ' ')}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-1">Heartbeat Ingestion</span>
+                  <span className="text-slate-400 block mb-1">Last Simulated Update</span>
                   <span className="font-medium text-slate-600">
-                    {st.lastSeen ? new Date(st.lastSeen).toLocaleTimeString() : 'Awaiting telemetry'}
+                    {st.lastSeen ? new Date(st.lastSeen).toLocaleTimeString() : 'Awaiting simulation tick'}
                   </span>
                 </div>
               </div>
@@ -413,17 +432,17 @@ export default function DevicesPage() {
         )}
       </div>
 
-      {/* Add Station Modal (Admin Only) */}
+      {/* Add Virtual Station Modal (Admin Only) */}
       {isAddOpen && (
         <div className="fixed inset-0 z-50 bg-[#163344]/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#BAE6FD] shadow-xl max-w-lg w-full p-6">
-            <h3 className="text-base font-bold text-slate-900 mb-1">Register New Sensor Station</h3>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Register New Virtual Station</h3>
             <p className="text-xs text-slate-500 mb-5">
-              Add a physical IoT node to the water monitoring telemetry network
+              Add a simulated monitoring station to the Indore water-quality network
             </p>
 
             {addError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+              <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
                 {addError}
               </div>
             )}
@@ -431,23 +450,25 @@ export default function DevicesPage() {
             <form onSubmit={handleCreateStation} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-node-id" className="block text-xs font-semibold text-slate-700 mb-1">
                     Node ID <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="add-node-id"
                     type="text"
                     value={addNodeId}
                     onChange={(e) => setAddNodeId(e.target.value.toUpperCase())}
-                    placeholder="e.g. NODE_04"
+                    placeholder="e.g. NODE-05-YASHWANT"
                     required
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-station-status" className="block text-xs font-semibold text-slate-700 mb-1">
                     Operational Status
                   </label>
                   <select
+                    id="add-station-status"
                     value={addStatus}
                     onChange={(e) => setAddStatus(e.target.value)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-white"
@@ -459,26 +480,45 @@ export default function DevicesPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Station Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={addName}
-                  onChange={(e) => setAddName(e.target.value)}
-                  placeholder="e.g. Station 4 - Yashwant Sagar Reservoir"
-                  required
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="add-station-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Station Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="add-station-name"
+                    type="text"
+                    value={addName}
+                    onChange={(e) => setAddName(e.target.value)}
+                    placeholder="e.g. Station 5 — Yashwant Sagar"
+                    required
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="add-station-type" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Station Type
+                  </label>
+                  <select
+                    id="add-station-type"
+                    value={addStationType}
+                    onChange={(e) => setAddStationType(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-white"
+                  >
+                    {STATION_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-lat" className="block text-xs font-semibold text-slate-700 mb-1">
                     Latitude <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="add-lat"
                     type="number"
                     step="0.0001"
                     value={addLat}
@@ -488,10 +528,11 @@ export default function DevicesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-lng" className="block text-xs font-semibold text-slate-700 mb-1">
                     Longitude <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="add-lng"
                     type="number"
                     step="0.0001"
                     value={addLng}
@@ -503,27 +544,15 @@ export default function DevicesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="add-address" className="block text-xs font-semibold text-slate-700 mb-1">
                   Location Address / Description
                 </label>
                 <input
+                  id="add-address"
                   type="text"
                   value={addAddress}
                   onChange={(e) => setAddAddress(e.target.value)}
-                  placeholder="e.g. Yashwant Sagar Dam Water Treatment Facility"
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Device Authentication Secret Key (Optional)
-                </label>
-                <input
-                  type="password"
-                  value={addDeviceKey}
-                  onChange={(e) => setAddDeviceKey(e.target.value)}
-                  placeholder="Leave empty for auto-generated SHA-256 token"
+                  placeholder="e.g. Yashwant Sagar Water Intake Point, Indore"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                 />
               </div>
@@ -542,7 +571,7 @@ export default function DevicesPage() {
                   isLoading={isAdding}
                   className="bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold px-4 py-2 rounded-xl"
                 >
-                  Register Station
+                  Add Virtual Station
                 </Button>
               </div>
             </form>
@@ -558,35 +587,54 @@ export default function DevicesPage() {
               Edit Station: {editNode?.nodeId}
             </h3>
             <p className="text-xs text-slate-500 mb-5">
-              Update operational station metadata and telemetry status
+              Update virtual station metadata and simulation availability
             </p>
 
             {editError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+              <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
                 {editError}
               </div>
             )}
 
             <form onSubmit={handleUpdateStation} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Station Name
-                </label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="edit-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Station Name
+                  </label>
+                  <input
+                    id="edit-name"
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-type" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Station Type
+                  </label>
+                  <select
+                    id="edit-type"
+                    value={editStationType}
+                    onChange={(e) => setEditStationType(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-white"
+                  >
+                    {STATION_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="edit-lat" className="block text-xs font-semibold text-slate-700 mb-1">
                     Latitude
                   </label>
                   <input
+                    id="edit-lat"
                     type="number"
                     step="0.0001"
                     value={editLat}
@@ -596,10 +644,11 @@ export default function DevicesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="edit-lng" className="block text-xs font-semibold text-slate-700 mb-1">
                     Longitude
                   </label>
                   <input
+                    id="edit-lng"
                     type="number"
                     step="0.0001"
                     value={editLng}
@@ -611,10 +660,11 @@ export default function DevicesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="edit-address" className="block text-xs font-semibold text-slate-700 mb-1">
                   Address
                 </label>
                 <input
+                  id="edit-address"
                   type="text"
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
@@ -623,10 +673,11 @@ export default function DevicesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="edit-status" className="block text-xs font-semibold text-slate-700 mb-1">
                   Operational Status
                 </label>
                 <select
+                  id="edit-status"
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-white"
@@ -668,10 +719,10 @@ export default function DevicesPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
             </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1">Decommission Station?</h3>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Remove Virtual Station?</h3>
             <p className="text-xs text-slate-500 mb-5">
-              Are you sure you want to decommission <strong className="text-slate-800">{deleteTarget.name} ({deleteTarget.nodeId})</strong>?
-              Live telemetry ingestion for this station will be terminated.
+              Are you sure you want to remove <strong className="text-slate-800">{deleteTarget.name} ({deleteTarget.nodeId})</strong>?
+              Simulated updates for this station will stop.
             </p>
 
             <div className="flex items-center justify-center gap-3">
@@ -689,7 +740,7 @@ export default function DevicesPage() {
                 onClick={handleDeleteStation}
                 className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-xl"
               >
-                Decommission
+                Remove Station
               </Button>
             </div>
           </div>

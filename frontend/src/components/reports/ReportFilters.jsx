@@ -62,8 +62,8 @@ export default function ReportFilters({
               <option value="6h">Last 6 Hours</option>
               <option value="24h">Last 24 Hours</option>
               <option value="7d">Last 7 Days</option>
-              {!isReadings && <option value="30d">Last 30 Days</option>}
-              {!isReadings && <option value="all">All Available</option>}
+              <option value="30d">Last 30 Days</option>
+              <option value="all">All Available</option>
             </select>
           </div>
 
@@ -138,13 +138,13 @@ export default function ReportFilters({
             </div>
           )}
 
-          {/* Optional Node Identifier Filter */}
+          {/* Optional Station Identifier Filter */}
           <div>
             <label
               htmlFor={`${type}-node-select`}
               className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1"
             >
-              Sensor Node
+              Monitoring Station
             </label>
             <select
               id={`${type}-node-select`}
@@ -153,7 +153,7 @@ export default function ReportFilters({
               disabled={disabled}
               className="text-xs font-medium bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
             >
-              <option value="all">All Nodes</option>
+              <option value="all">All Virtual Stations</option>
               {nodes.map((node) => (
                 <option key={node.nodeId || node._id} value={node.nodeId}>
                   {node.name ? `${node.nodeId} (${node.name})` : node.nodeId}

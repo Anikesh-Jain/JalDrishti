@@ -17,7 +17,6 @@
  *   - Turbidity: Permissible limit ≤ 5.0 NTU (Desirable ≤ 1.0 NTU)
  *   - TDS (Total Dissolved Solids): Permissible limit ≤ 500 ppm / mg/L (Max ≤ 2000 ppm)
  *   - Temperature: Ambient delivery 10.0 – 40.0 °C
- *   - Dissolved Oxygen (DO): Healthy freshwater standard ≥ 5.0 mg/L
  *
  * - Unified status evaluation:
  *   Fleet statistics, donut distributions, active alert counts, and station cards
@@ -61,15 +60,7 @@ export const THRESHOLD_BENCHMARKS = {
     max: 40.0,
     thresholdCaution: 35.0,
     standard: 'Ambient Surface Water Delivery Standard',
-    description: 'Governs biological proliferation kinetics and dissolved gas solubility.'
-  },
-  dissolvedOxygen: {
-    name: 'Dissolved Oxygen',
-    unit: 'mg/L',
-    min: 5.0,
-    max: 14.0,
-    standard: 'CPCB Fresh Water Class C Standard',
-    description: 'Dissolved oxygen concentration essential for aquatic ecosystem and water freshness.'
+    description: 'Governs biological proliferation kinetics and chemical equilibrium.'
   }
 };
 
@@ -81,6 +72,9 @@ export const DEMO_STATIONS = [
     id: 'demo-node-01',
     nodeId: 'NODE-01-INDORE-WARD12',
     name: 'Station 1 — Bilawali Lake Intake (Indore)',
+    stationType: 'Lake Intake',
+    isVirtual: true,
+    activeScenario: 'normal',
     status: 'Online',
     overallStatus: 'Safe',
     location: {
@@ -88,7 +82,6 @@ export const DEMO_STATIONS = [
       longitude: 75.8672,
       address: 'Bilawali Lake Water Supply Line, Ward 12, Indore, MP'
     },
-    hardwareModel: 'ESP32-S3 Multi-Probe Inline Unit',
     lastSeen: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
     isDemo: true
   },
@@ -96,6 +89,9 @@ export const DEMO_STATIONS = [
     id: 'demo-node-02',
     nodeId: 'NODE-02-PIPLIYAPALA',
     name: 'Station 2 — Pipliyapala Regional Lake',
+    stationType: 'Lake Intake',
+    isVirtual: true,
+    activeScenario: 'normal',
     status: 'Online',
     overallStatus: 'Safe',
     location: {
@@ -103,7 +99,6 @@ export const DEMO_STATIONS = [
       longitude: 75.8458,
       address: 'Pipliyapala Regional Lake Intake, Indore, MP'
     },
-    hardwareModel: 'ESP32-S3 Multi-Probe Inline Unit',
     lastSeen: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
     isDemo: true
   },
@@ -111,6 +106,9 @@ export const DEMO_STATIONS = [
     id: 'demo-node-03',
     nodeId: 'NODE-03-KHAN-RIVER-DIV',
     name: 'Station 3 — Khan River Diversion Canal',
+    stationType: 'River Canal',
+    isVirtual: true,
+    activeScenario: 'normal',
     status: 'Online',
     overallStatus: 'Caution',
     location: {
@@ -118,7 +116,6 @@ export const DEMO_STATIONS = [
       longitude: 75.8412,
       address: 'Sanwer Road Industrial Area Diversion, Indore, MP'
     },
-    hardwareModel: 'ESP32-S3 Multi-Probe Inline Unit',
     lastSeen: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
     isDemo: true
   },
@@ -126,6 +123,9 @@ export const DEMO_STATIONS = [
     id: 'demo-node-04',
     nodeId: 'NODE-04-SIRPUR-WETLAND',
     name: 'Station 4 — Sirpur Ramsar Wetland',
+    stationType: 'Wetland Reservoir',
+    isVirtual: true,
+    activeScenario: 'normal',
     status: 'Online',
     overallStatus: 'Safe',
     location: {
@@ -133,7 +133,6 @@ export const DEMO_STATIONS = [
       longitude: 75.8184,
       address: 'Sirpur Bird Sanctuary Reservoir, Dhar Road, Indore, MP'
     },
-    hardwareModel: 'ESP32-S3 Multi-Probe Inline Unit',
     lastSeen: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
     isDemo: true
   }
@@ -152,7 +151,6 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
     turbidity: 1.42,
     tds: 245,
     temperature: 23.8,
-    dissolvedOxygen: 7.2,
     overallStatus: 'Safe',
     nodeStatus: 'Online',
     isDemo: true,
@@ -161,8 +159,7 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
       pH: { value: 7.35, unit: '', status: 'Safe', minimum: 6.5, maximum: 8.5 },
       turbidity: { value: 1.42, unit: 'NTU', status: 'Safe', minimum: 0.0, maximum: 5.0 },
       tds: { value: 245, unit: 'ppm', status: 'Safe', minimum: 0.0, maximum: 500.0 },
-      temperature: { value: 23.8, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 },
-      dissolvedOxygen: { value: 7.2, unit: 'mg/L', status: 'Safe', minimum: 5.0, maximum: 14.0 }
+      temperature: { value: 23.8, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
     }
   },
   'NODE-02-PIPLIYAPALA': {
@@ -174,7 +171,6 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
     turbidity: 2.15,
     tds: 310,
     temperature: 24.5,
-    dissolvedOxygen: 6.8,
     overallStatus: 'Safe',
     nodeStatus: 'Online',
     isDemo: true,
@@ -183,8 +179,7 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
       pH: { value: 7.18, unit: '', status: 'Safe', minimum: 6.5, maximum: 8.5 },
       turbidity: { value: 2.15, unit: 'NTU', status: 'Safe', minimum: 0.0, maximum: 5.0 },
       tds: { value: 310, unit: 'ppm', status: 'Safe', minimum: 0.0, maximum: 500.0 },
-      temperature: { value: 24.5, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 },
-      dissolvedOxygen: { value: 6.8, unit: 'mg/L', status: 'Safe', minimum: 5.0, maximum: 14.0 }
+      temperature: { value: 24.5, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
     }
   },
   'NODE-03-KHAN-RIVER-DIV': {
@@ -196,7 +191,6 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
     turbidity: 5.65, // Exceeds 5.0 NTU limit (Active Critical Warning)
     tds: 485,        // Elevated, approaching 500 ppm desirable ceiling
     temperature: 26.2,
-    dissolvedOxygen: 5.1,
     overallStatus: 'Caution',
     nodeStatus: 'Online',
     isDemo: true,
@@ -205,8 +199,7 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
       pH: { value: 8.20, unit: '', status: 'Safe', minimum: 6.5, maximum: 8.5 },
       turbidity: { value: 5.65, unit: 'NTU', status: 'High', minimum: 0.0, maximum: 5.0 },
       tds: { value: 485, unit: 'ppm', status: 'Caution', minimum: 0.0, maximum: 500.0 },
-      temperature: { value: 26.2, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 },
-      dissolvedOxygen: { value: 5.1, unit: 'mg/L', status: 'Safe', minimum: 5.0, maximum: 14.0 }
+      temperature: { value: 26.2, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
     }
   },
   'NODE-04-SIRPUR-WETLAND': {
@@ -218,7 +211,6 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
     turbidity: 1.80,
     tds: 220,
     temperature: 22.9,
-    dissolvedOxygen: 7.8,
     overallStatus: 'Safe',
     nodeStatus: 'Online',
     isDemo: true,
@@ -227,8 +219,7 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
       pH: { value: 7.45, unit: '', status: 'Safe', minimum: 6.5, maximum: 8.5 },
       turbidity: { value: 1.80, unit: 'NTU', status: 'Safe', minimum: 0.0, maximum: 5.0 },
       tds: { value: 220, unit: 'ppm', status: 'Safe', minimum: 0.0, maximum: 500.0 },
-      temperature: { value: 22.9, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 },
-      dissolvedOxygen: { value: 7.8, unit: 'mg/L', status: 'Safe', minimum: 5.0, maximum: 14.0 }
+      temperature: { value: 22.9, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
     }
   }
 };
@@ -401,7 +392,7 @@ export function evaluateReadingStatus(reading, thresholds = THRESHOLD_BENCHMARKS
  * Calculates station totals, safe/warning/critical breakdowns, safe percentages,
  * and active alerts from the actual effective dataset.
  */
-export function calculateFleetSummary(stations = DEMO_STATIONS, alerts = DEMO_ALERTS) {
+export function calculateFleetSummary(stations = DEMO_STATIONS, alerts = DEMO_ALERTS, readingsByNode = {}) {
   const stationList = Array.isArray(stations) && stations.length > 0 ? stations : DEMO_STATIONS;
   const totalStations = stationList.length;
 
@@ -424,10 +415,14 @@ export function calculateFleetSummary(stations = DEMO_STATIONS, alerts = DEMO_AL
       return;
     }
 
-    const stStatus = st.overallStatus || 'Safe';
+    const latestForNode = readingsByNode?.[st.nodeId] || st.latestReading || null;
+    const stStatus = latestForNode?.overallStatus || st.overallStatus || 'Safe';
     const hasActiveAlert = alertStationIds.has(st.nodeId);
+    const hasCriticalOrHighAlert = activeAlertList.some(
+      (a) => a.nodeId === st.nodeId && (a.severity === 'Critical' || a.severity === 'High')
+    );
 
-    if (stStatus === 'Unsafe' || (hasActiveAlert && activeAlertList.some((a) => a.nodeId === st.nodeId && a.severity === 'Critical'))) {
+    if (stStatus === 'Unsafe' || hasCriticalOrHighAlert) {
       unsafeCount++;
     } else if (stStatus === 'Caution' || hasActiveAlert) {
       cautionCount++;
@@ -456,6 +451,8 @@ export function calculateFleetSummary(stations = DEMO_STATIONS, alerts = DEMO_AL
   return {
     totalStations,
     safeStations: safeCount,
+    cautionStations: cautionCount,
+    unsafeStations: unsafeCount,
     alertStations: alertStationsCount,
     cautionStations: cautionCount,
     unsafeStations: unsafeCount,
@@ -482,7 +479,6 @@ export function getDemoHistoricalReadings({ nodeId = 'NODE-01-INDORE-WARD12', ti
   const baseTds = isNode3 ? 480 : isNode2 ? 310 : isNode4 ? 220 : 245;
   const baseTurbidity = isNode3 ? 5.4 : isNode2 ? 2.15 : isNode4 ? 1.80 : 1.42;
   const baseTemp = isNode3 ? 25.8 : isNode2 ? 24.5 : isNode4 ? 22.9 : 23.8;
-  const baseDO = isNode3 ? 5.1 : isNode2 ? 6.8 : isNode4 ? 7.8 : 7.2;
 
   let pointsCount = 24;
   let intervalMs = 60 * 60 * 1000; // 1 hour for 24H
@@ -519,7 +515,6 @@ export function getDemoHistoricalReadings({ nodeId = 'NODE-01-INDORE-WARD12', ti
     const tds = Math.round(Math.max(100, baseTds + tdsOffset + ((i % 4) - 2) * 4));
     const turbidity = Number(Math.max(0.4, baseTurbidity + turbidityNoise).toFixed(2));
     const temperature = Number(Math.max(16, baseTemp + tempOffset + ((i % 2) - 0.5) * 0.3).toFixed(1));
-    const dissolvedOxygen = Number(Math.max(4.0, baseDO - diurnal * 0.6 + ((i % 3) - 1) * 0.12).toFixed(1));
 
     const isBreach = turbidity > 5.0 || pH < 6.5 || pH > 8.5;
     const isCaution = tds > 500 || temperature > 35.0 || isBreach;
@@ -542,8 +537,6 @@ export function getDemoHistoricalReadings({ nodeId = 'NODE-01-INDORE-WARD12', ti
       Turbidity: turbidity,
       temperature,
       Temperature: temperature,
-      dissolvedOxygen,
-      DissolvedOxygen: dissolvedOxygen,
       overallStatus,
       isDemo: true
     });

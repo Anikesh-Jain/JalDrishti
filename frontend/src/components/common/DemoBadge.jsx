@@ -1,15 +1,15 @@
 import React from 'react';
 
 /**
- * JalDrishti Demo Data Indicator Component
+ * JalDrishti Simulated Telemetry Indicator Component
  *
- * Distinctly and clearly labels simulated preview readings and telemetry
- * so users and evaluators never mistake them for active physical IoT measurements.
- * Designed with a restrained, professional engineering aesthetic.
+ * Clearly labels software-simulated water-quality readings and preview telemetry
+ * across all dashboards, charts, and station cards.
  */
 export default function DemoBadge({
   text = 'Simulated Data',
   label, // alias for text
+  message, // optional custom banner description
   variant = 'badge', // 'badge' | 'banner' | 'pill'
   size = 'sm', // 'xs' | 'sm' | 'md'
   className = ''
@@ -26,9 +26,9 @@ export default function DemoBadge({
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-semibold text-amber-950">Simulated Dataset Active:</span>
+            <span className="font-semibold text-amber-950">Simulated Water Monitoring Active:</span>
             <span className="text-amber-800 text-[11px] sm:text-xs">
-              Displaying calibrated sample readings (BIS IS 10500:2012 benchmarked) across 4 Indore monitoring stations while physical IoT hardware is offline.
+              {message || 'Displaying software-simulated water quality readings (pH, Turbidity, TDS, Temperature) benchmarked to BIS IS 10500:2012 across 4 virtual Indore monitoring stations.'}
             </span>
           </div>
         </div>

@@ -38,6 +38,19 @@ const readingSchema = new mongoose.Schema(
       },
       default: 'Safe'
     },
+    source: {
+      type: String,
+      enum: {
+        values: ['simulated', 'manual', 'seed'],
+        message: '{VALUE} is not a valid reading source'
+      },
+      default: 'simulated'
+    },
+    scenario: {
+      type: String,
+      trim: true,
+      default: 'normal'
+    },
     timestamp: {
       type: Date,
       required: true,
@@ -53,6 +66,8 @@ const readingSchema = new mongoose.Schema(
 readingSchema.index({ nodeId: 1, timestamp: -1 });
 // Single-field index for global time-series queries
 readingSchema.index({ timestamp: -1 });
+// Compound index for retention pruning of simulated telemetry per station
+readingSchema.index({ source: 1, nodeId: 1, timestamp: 1 });
 
 const Reading = mongoose.model('Reading', readingSchema);
 

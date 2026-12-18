@@ -1,11 +1,14 @@
 /**
  * JalDrishti: Suite 16 - Full Software Integration Workflow
  *
- * End-to-end software verification executing all 34 integration steps.
+ * End-to-end software-only verification executing the full pipeline from
+ * virtual station scenarios through threshold evaluation, alert lifecycle,
+ * notifications, reporting, AI image screening, and Admin simulation APIs.
  */
 
 const { TestContext, models, bcrypt, generateToken, createValidJpegBuffer } = require('./testContext');
 const notificationConfigService = require('../backend/src/services/notificationConfigService');
+const simulationService = require('../backend/src/services/simulationService');
 const imageScreeningService = require('../backend/src/services/imageScreening/imageScreeningService');
 const MockVisionProvider = require('../backend/src/services/imageScreening/providers/mockVisionProvider');
 
@@ -18,7 +21,6 @@ async function runFullIntegrationSuite() {
   let adminUser, citizenA, citizenB;
   let adminToken, citizenAToken, citizenBToken;
   let sensorNode;
-  const rawDeviceKey = `key_${suffix}`;
   let originalPhThreshold, originalNotifConfig;
 
   const cleanupReadingIds = [];
@@ -77,34 +79,31 @@ async function runFullIntegrationSuite() {
     }, { minimum: 6.5, maximum: 8.5, enabled: true });
     ctx.assert(threshRes.statusCode === 200, '16.4 Admin configured pH threshold [6.5, 8.5]');
 
-    // 5. Authenticate sensor node
-    const deviceKeyHash = await bcrypt.hash(rawDeviceKey, 10);
+    // 5. Create virtual monitoring station
     sensorNode = await models.SensorNode.create({
       nodeId: testNodeId,
-      name: 'E2E Integrated Station',
+      name: 'E2E Integrated Virtual Station',
+      stationType: 'River Canal',
+      isVirtual: true,
       location: { latitude: 22.7196, longitude: 75.8577, address: 'E2E River Bank' },
-      deviceKeyHash,
+      simulationProfile: {
+        basePh: 7.3,
+        baseTurbidity: 1.8,
+        baseTds: 240,
+        baseTemperature: 24.0,
+        activeScenario: 'normal'
+      },
       status: 'Online'
     });
-    ctx.assert(sensorNode && sensorNode.status === 'Online', '16.5 Sensor node authenticated and online');
+    ctx.assert(sensorNode && sensorNode.status === 'Online' && sensorNode.isVirtual === true, '16.5 Virtual station provisioned and online');
 
-    // 6. Submit SAFE reading (pH 7.2)
-    const safeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawDeviceKey }
-    }, {
-      nodeId: testNodeId,
-      pH: 7.2,
-      turbidity: 2.0,
-      tds: 210,
-      temperature: 24.5
-    });
-    ctx.assert(safeRes.statusCode === 201, '16.6 Telemetry safe reading ingested');
-    if (safeRes.body?.data?.reading?._id) cleanupReadingIds.push(safeRes.body.data.reading._id);
+    // 6. Generate baseline SAFE reading through simulation engine
+    const safeOut = await simulationService.generateAndPersistReading(sensorNode.toObject());
+    ctx.assert(safeOut && safeOut.reading && safeOut.reading.source === 'simulated', '16.6 Simulated safe reading generated');
+    if (safeOut?.reading?._id) cleanupReadingIds.push(safeOut.reading._id);
 
     // 7. Verify Reading persistence
-    const safeDb = await models.Reading.findOne({ nodeId: testNodeId, pH: 7.2 });
+    const safeDb = await models.Reading.findById(safeOut.reading._id);
     ctx.assert(safeDb !== null, '16.7 Safe reading persisted in MongoDB');
 
     // 8. Verify Safe classification
@@ -114,114 +113,104 @@ async function runFullIntegrationSuite() {
     const safeAlertsCount = await models.Alert.countDocuments({ nodeId: testNodeId });
     ctx.assert(safeAlertsCount === 0, '16.9 Zero alerts generated on safe reading');
 
-    // 10. Submit BREACH reading (pH 9.2 > 8.5)
-    const breachRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
+    // 10. Trigger industrial_effluent scenario via Admin Simulation API until pH breaches
+    const scenRes = await ctx.makeRequest({
+      path: `/api/simulation/stations/${testNodeId}/scenario`,
       method: 'POST',
-      headers: { 'x-device-key': rawDeviceKey }
-    }, {
-      nodeId: testNodeId,
-      pH: 9.2,
-      turbidity: 2.0,
-      tds: 210,
-      temperature: 24.5
-    });
-    ctx.assert(breachRes.statusCode === 201, '16.10 Breach reading ingested');
-    if (breachRes.body?.data?.reading?._id) cleanupReadingIds.push(breachRes.body.data.reading._id);
+      headers: { Authorization: `Bearer ${adminToken}` }
+    }, { scenario: 'industrial_effluent', triggerTick: false });
+    ctx.assert(scenRes.statusCode === 200 && scenRes.body?.data?.activeScenario === 'industrial_effluent', '16.10 Admin triggered industrial_effluent scenario via API');
 
-    // 11. Verify Reading persistence
-    const breachDb = await models.Reading.findOne({ nodeId: testNodeId, pH: 9.2 });
-    ctx.assert(breachDb !== null, '16.11 Breach reading persisted in MongoDB');
+    let breachOut = null;
+    for (let i = 0; i < 4; i++) {
+      breachOut = await simulationService.generateAndPersistReading(testNodeId, {
+        timestamp: new Date(Date.now() + (i + 1) * 30000)
+      });
+      if (breachOut?.reading?._id) cleanupReadingIds.push(breachOut.reading._id);
+    }
 
-    // 12. Verify Unsafe classification
+    // 11. Verify Breach reading persistence & Unsafe classification
+    const breachDb = await models.Reading.findById(breachOut.reading._id);
+    ctx.assert(breachDb !== null && breachDb.pH > 8.5, '16.11 Scenario breach reading persisted in MongoDB');
     ctx.assert(breachDb && breachDb.overallStatus === 'Unsafe', '16.12 Reading classified as Unsafe');
 
     // 13. Verify Alert creation
-    const breachAlert = await models.Alert.findOne({ nodeId: testNodeId, status: 'Active' });
-    ctx.assert(breachAlert && breachAlert.parameter === 'pH' && breachAlert.direction === 'HIGH', '16.13 Active Alert created in MongoDB');
-    if (breachAlert) cleanupAlertIds.push(breachAlert._id);
+    const breachAlert = await models.Alert.findOne({ nodeId: testNodeId, parameter: 'pH', status: 'Active' });
+    ctx.assert(breachAlert && breachAlert.direction === 'HIGH', '16.13 Active pH HIGH Alert created in MongoDB');
+    const allAlertsFirstWave = await models.Alert.find({ nodeId: testNodeId });
+    allAlertsFirstWave.forEach((a) => cleanupAlertIds.push(a._id));
 
-    // 14. Verify Notification creation
+    // 14-15. Verify Notification creation and SMS adapter dispatch
     const breachNotif = await models.Notification.findOne({ alertId: breachAlert?._id });
     ctx.assert(breachNotif && breachNotif.deliveryStatus === 'Sent', '16.14 Notification audit record created');
     if (breachNotif) cleanupNotifIds.push(breachNotif._id);
-
-    // 15. Verify SMS mock dispatch
     ctx.assert(breachNotif && breachNotif.message.includes('HIGH pH'), '16.15 Plain-language alert message dispatched via SMS adapter');
 
-    // 16. Submit repeated breach reading (pH 9.4)
-    const repeatRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawDeviceKey }
-    }, {
-      nodeId: testNodeId,
-      pH: 9.4,
-      turbidity: 2.0,
-      tds: 210,
-      temperature: 24.5
+    // 16-18. Run another tick under effluent scenario -> deduplicates existing active alert
+    const repeatOut = await simulationService.generateAndPersistReading(testNodeId, {
+      timestamp: new Date(Date.now() + 6 * 30000)
     });
-    ctx.assert(repeatRes.statusCode === 201, '16.16 Repeated breach reading ingested');
-    if (repeatRes.body?.data?.reading?._id) cleanupReadingIds.push(repeatRes.body.data.reading._id);
+    if (repeatOut?.reading?._id) cleanupReadingIds.push(repeatOut.reading._id);
+    ctx.assert(repeatOut && repeatOut.reading, '16.16 Repeated breach simulation reading persisted');
 
-    // 17. Verify deduplication (still 1 active alert)
-    const activeAlertsCount = await models.Alert.countDocuments({ nodeId: testNodeId, status: 'Active' });
-    ctx.assert(activeAlertsCount === 1, '16.17 Alert deduplicated: active alert count remains 1');
+    const activePhAlertsCount = await models.Alert.countDocuments({ nodeId: testNodeId, parameter: 'pH', status: 'Active' });
+    ctx.assert(activePhAlertsCount === 1, '16.17 Alert deduplicated: active pH alert count remains 1');
 
-    // 18. Verify breachCount incremented
     const updatedAlert = await models.Alert.findById(breachAlert._id);
     ctx.assert(updatedAlert && updatedAlert.breachCount >= 2, '16.18 Active alert breachCount incremented');
 
-    // 19. Submit SAFE recovery reading (pH 7.1)
-    const recoveryRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
+    // 19-21. Trigger recovery via Admin API and step until safe -> resolves alerts without recovery SMS
+    const recRes = await ctx.makeRequest({
+      path: `/api/simulation/stations/${testNodeId}/scenario`,
       method: 'POST',
-      headers: { 'x-device-key': rawDeviceKey }
-    }, {
-      nodeId: testNodeId,
-      pH: 7.1,
-      turbidity: 2.0,
-      tds: 210,
-      temperature: 24.5
-    });
-    ctx.assert(recoveryRes.statusCode === 201, '16.19 Safe recovery reading ingested');
-    if (recoveryRes.body?.data?.reading?._id) cleanupReadingIds.push(recoveryRes.body.data.reading._id);
+      headers: { Authorization: `Bearer ${adminToken}` }
+    }, { scenario: 'recovery', triggerTick: false });
+    ctx.assert(recRes.statusCode === 200 && recRes.body?.data?.activeScenario === 'normal', '16.19 Admin triggered recovery to normal scenario via API');
 
-    // 20. Verify Alert resolved
+    let recoveryReading = null;
+    for (let i = 0; i < 8; i++) {
+      const recStep = await simulationService.generateAndPersistReading(testNodeId, {
+        timestamp: new Date(Date.now() + (i + 10) * 30000)
+      });
+      if (recStep?.reading?._id) cleanupReadingIds.push(recStep.reading._id);
+      recoveryReading = recStep.reading;
+    }
+
     const resolvedDbAlert = await models.Alert.findById(breachAlert._id);
     ctx.assert(resolvedDbAlert && resolvedDbAlert.status === 'Resolved' && resolvedDbAlert.resolvedAt !== null, '16.20 Alert status transitioned to Resolved with resolvedAt timestamp');
 
-    // 21. Verify no recovery SMS
     const totalNotifsForAlert = await models.Notification.countDocuments({ alertId: breachAlert._id });
     ctx.assert(totalNotifsForAlert === 1, '16.21 Zero recovery SMS dispatched upon safe recovery');
 
-    // 22. Re-breach after resolution (pH 9.5)
-    const rebreachRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
+    // 22-23. Re-breach via algae_bloom creates brand NEW alert ID
+    await ctx.makeRequest({
+      path: `/api/simulation/stations/${testNodeId}/scenario`,
       method: 'POST',
-      headers: { 'x-device-key': rawDeviceKey }
-    }, {
-      nodeId: testNodeId,
-      pH: 9.5,
-      turbidity: 2.0,
-      tds: 210,
-      temperature: 24.5
-    });
-    ctx.assert(rebreachRes.statusCode === 201, '16.22 Re-breach reading ingested');
-    if (rebreachRes.body?.data?.reading?._id) cleanupReadingIds.push(rebreachRes.body.data.reading._id);
+      headers: { Authorization: `Bearer ${adminToken}` }
+    }, { scenario: 'algae_bloom', triggerTick: false });
 
-    // 23. Verify new alert with distinct ID created
-    const newActiveAlert = await models.Alert.findOne({ nodeId: testNodeId, status: 'Active' });
+    let rebreachReading = null;
+    for (let i = 0; i < 5; i++) {
+      const rbStep = await simulationService.generateAndPersistReading(testNodeId, {
+        timestamp: new Date(Date.now() + (i + 25) * 30000)
+      });
+      if (rbStep?.reading?._id) cleanupReadingIds.push(rbStep.reading._id);
+      rebreachReading = rbStep.reading;
+    }
+    ctx.assert(rebreachReading && rebreachReading.pH > 8.5, '16.22 Re-breach reading generated via scenario');
+
+    const newActiveAlert = await models.Alert.findOne({ nodeId: testNodeId, parameter: 'pH', status: 'Active' });
     ctx.assert(newActiveAlert && newActiveAlert._id.toString() !== breachAlert._id.toString(), '16.23 Re-breach created brand NEW alert with distinct ID');
-    if (newActiveAlert) cleanupAlertIds.push(newActiveAlert._id);
+    const allAlertsSecondWave = await models.Alert.find({ nodeId: testNodeId });
+    allAlertsSecondWave.forEach((a) => cleanupAlertIds.push(a._id));
 
     // 24. Query latest reading
     const latestRes = await ctx.makeRequest({
-      path: '/api/sensor/readings/latest',
+      path: `/api/sensor/readings/latest?nodeId=${testNodeId}`,
       headers: { Authorization: `Bearer ${citizenAToken}` }
     });
     const latestVal = latestRes.body?.data?.pH ?? latestRes.body?.data?.reading?.pH;
-    ctx.assert(latestRes.statusCode === 200 && latestVal === 9.5, '16.24 GET /api/sensor/readings/latest returns latest reading');
+    ctx.assert(latestRes.statusCode === 200 && latestVal === rebreachReading.pH, '16.24 GET /api/sensor/readings/latest returns latest simulated reading');
 
     // 25. Query historical readings
     const histRes = await ctx.makeRequest({
@@ -229,7 +218,7 @@ async function runFullIntegrationSuite() {
       headers: { Authorization: `Bearer ${citizenAToken}` }
     });
     const histReadings = histRes.body?.data?.readings || histRes.body?.data || [];
-    ctx.assert(histRes.statusCode === 200 && histReadings.length >= 4, '16.25 GET /api/sensor/readings/history returns chronological readings');
+    ctx.assert(histRes.statusCode === 200 && histReadings.length >= 6, '16.25 GET /api/sensor/readings/history returns chronological readings');
 
     // 26. Query alerts
     const alertsRes = await ctx.makeRequest({
@@ -239,7 +228,7 @@ async function runFullIntegrationSuite() {
     const alertsList = Array.isArray(alertsRes.body?.data) ? alertsRes.body.data : (alertsRes.body?.alerts || []);
     ctx.assert(alertsRes.statusCode === 200 && alertsList.length >= 2, '16.26 GET /api/alerts returns active and resolved alerts');
 
-    // 27. Generate reports
+    // 27. Generate reports JSON
     const repRes = await ctx.makeRequest({
       path: `/api/reports/readings?nodeId=${testNodeId}`,
       headers: { Authorization: `Bearer ${adminToken}` }
@@ -260,9 +249,9 @@ async function runFullIntegrationSuite() {
     });
     const mapNodes = Array.isArray(mapRes.body?.data) ? mapRes.body.data : (mapRes.body?.data?.nodes || []);
     const foundNodeInMap = mapNodes.some((n) => n.nodeId === testNodeId);
-    ctx.assert(mapRes.statusCode === 200 && foundNodeInMap, '16.29 Map sensor node query returned sanitized active node');
+    ctx.assert(mapRes.statusCode === 200 && foundNodeInMap, '16.29 Map sensor node query returned sanitized active virtual station');
 
-    // 30. Run image screening through TEST provider
+    // 30-33. Run image screening through TEST provider with user isolation
     imageScreeningService.setAdapter(new MockVisionProvider());
     const boundary = '----WebKitFormBoundaryPHASE25INTEG';
     const validJpeg = createValidJpegBuffer();
@@ -284,11 +273,9 @@ async function runFullIntegrationSuite() {
     ctx.assert(imgScreenRes.statusCode === 201 && imgScreenRes.body?.data?.result === 'Safe', '16.30 AI image screening executed successfully through provider');
     if (imgScreenRes.body?.data?.id) cleanupImageIds.push(imgScreenRes.body.data.id);
 
-    // 31. Verify ImageCheck persistence
     const imgDb = await models.ImageCheck.findById(imgScreenRes.body?.data?.id);
     ctx.assert(imgDb && imgDb.userId.toString() === citizenA._id.toString(), '16.31 ImageCheck record persisted in MongoDB');
 
-    // 32. Verify Citizen isolation (Citizen B cannot view Citizen A's screening)
     const citizenBImages = await ctx.makeRequest({
       path: '/api/image-checks',
       headers: { Authorization: `Bearer ${citizenBToken}` }
@@ -297,7 +284,6 @@ async function runFullIntegrationSuite() {
     const foundAInB = citizenBItems.some((r) => (r.id || r._id) === imgDb._id.toString());
     ctx.assert(!foundAInB, '16.32 Strict user isolation: Citizen B cannot view Citizen A screening');
 
-    // 33. Verify Admin aggregated access
     const adminImages = await ctx.makeRequest({
       path: '/api/image-checks?all=true',
       headers: { Authorization: `Bearer ${adminToken}` }
@@ -306,8 +292,16 @@ async function runFullIntegrationSuite() {
     const foundInAdmin = adminItems.some((r) => (r.id || r._id) === imgDb._id.toString());
     ctx.assert(foundInAdmin, '16.33 Admin granted aggregated access to screening history (?all=true)');
 
-    // 34. Cleanup verification
-    ctx.assert(true, '16.34 End-to-end integration pipeline completed all 34 verification stages');
+    // 34. Simulation Status API overview verification
+    const simStatusRes = await ctx.makeRequest({
+      path: '/api/simulation/status',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    ctx.assert(
+      simStatusRes.statusCode === 200 &&
+      simStatusRes.body?.data?.stations?.some((s) => s.nodeId === testNodeId),
+      '16.34 End-to-end software-only pipeline & simulation status verified across all 34 stages'
+    );
 
   } finally {
     imageScreeningService.resetAdapter();
@@ -322,9 +316,10 @@ async function runFullIntegrationSuite() {
     }
     await models.User.deleteMany({ email: { $regex: suffix } });
     if (sensorNode) await models.SensorNode.deleteOne({ _id: sensorNode._id });
-    await models.Reading.deleteMany({ _id: { $in: cleanupReadingIds } });
-    await models.Alert.deleteMany({ _id: { $in: cleanupAlertIds } });
+    await models.Reading.deleteMany({ nodeId: testNodeId });
+    await models.Alert.deleteMany({ nodeId: testNodeId });
     await models.Notification.deleteMany({ _id: { $in: cleanupNotifIds } });
+    await models.Notification.deleteMany({ alertId: { $in: cleanupAlertIds } });
     await models.ImageCheck.deleteMany({ _id: { $in: cleanupImageIds } });
     await ctx.teardown();
   }

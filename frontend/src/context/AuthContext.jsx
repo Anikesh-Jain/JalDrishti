@@ -165,18 +165,6 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * Update hardware onboarding choice
-   */
-  const updateHardwareOnboarding = useCallback(async (status) => {
-    const response = await api.auth.updateOnboarding(status);
-    if (response && response.user) {
-      setUser(response.user);
-      return response;
-    }
-    throw new Error('Failed to update hardware onboarding status');
-  }, []);
-
-  /**
    * Refresh authenticated user record from server
    */
   const refreshUser = useCallback(async () => {
@@ -203,7 +191,6 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     clearSessionScopedState();
-    setDeviceSetupModal({ isOpen: false, step: 'initial' });
     try {
       if (typeof window !== 'undefined' && window.google?.accounts?.id?.disableAutoSelect) {
         window.google.accounts.id.disableAutoSelect();
@@ -212,23 +199,6 @@ export function AuthProvider({ children }) {
       // Ignore GIS cleanup errors
     }
   }, [clearSessionScopedState]);
-
-  // Integrated Device Onboarding & Setup modal state
-  const [deviceSetupModal, setDeviceSetupModal] = useState({
-    isOpen: false,
-    step: 'initial' // 'initial' | 'resume' | 'install' | 'claim' | 'wifi' | 'verify' | 'not_sure' | 'no_device'
-  });
-
-  const openDeviceSetup = useCallback((step = 'initial') => {
-    setDeviceSetupModal({
-      isOpen: true,
-      step: step || 'initial'
-    });
-  }, []);
-
-  const closeDeviceSetup = useCallback(() => {
-    setDeviceSetupModal((prev) => ({ ...prev, isOpen: false }));
-  }, []);
 
   const value = {
     user,
@@ -240,12 +210,8 @@ export function AuthProvider({ children }) {
     register,
     googleLogin,
     updateProfile,
-    updateHardwareOnboarding,
     refreshUser,
-    logout,
-    deviceSetupModal,
-    openDeviceSetup,
-    closeDeviceSetup
+    logout
   };
 
 

@@ -55,7 +55,7 @@ const corsOptions = {
     return callback(new Error('CORS policy: Access denied for this origin.'));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-device-key'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
   optionsSuccessStatus: 200
 };
 app.use(cors(corsOptions));
@@ -75,7 +75,7 @@ app.use(express.urlencoded({ extended: true, limit: env.BODY_LIMIT || '10kb' }))
 // Root Service Entrypoint
 app.get('/', (req, res) => {
   res.status(200).json({
-    message: 'Welcome to JalDrishti API — IoT Water Quality Monitoring Platform',
+    message: 'Welcome to JalDrishti API — Water Quality Monitoring Platform',
     version: 'v1.0.0',
     status: 'operational',
     health: '/health'
@@ -135,9 +135,9 @@ app.use('/api/users', userRoutes);
 const contactRoutes = require('./routes/contactRoutes');
 app.use('/api/contact', contactRoutes);
 
-// Citizen Hardware Onboarding & Ready-Made Device Routes
-const hardwareRoutes = require('./routes/hardwareRoutes');
-app.use('/api/hardware', hardwareRoutes);
+// Software Water-Quality Simulation Management Routes (Admin Only)
+const simulationRoutes = require('./routes/simulationRoutes');
+app.use('/api/simulation', simulationRoutes);
 
 // Modular 404 handler for unmatched routes
 app.use(notFoundHandler);

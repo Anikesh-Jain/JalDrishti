@@ -115,7 +115,7 @@ export default function Header({ onToggleSidebar }) {
   return (
     <header className="h-16 bg-white/95 backdrop-blur-md border-b border-[#BAE6FD] sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between shadow-xs">
       {/* Left: Mobile hamburger & Search input */}
-      <div className="flex items-center gap-3 flex-1 max-w-md">
+      <div className="flex items-center gap-3 flex-1 min-w-0 max-w-md">
         <button
           onClick={onToggleSidebar}
           className="md:hidden p-2 rounded-lg text-[#547181] hover:text-[#163344] hover:bg-[#F0FAFF] focus:outline-none"
@@ -179,6 +179,8 @@ export default function Header({ onToggleSidebar }) {
                 onClick={() => {
                   setSelectedStation('All Stations');
                   setIsStationOpen(false);
+                  const targetPath = location.pathname.startsWith('/citizen/trends') ? '/citizen/trends' : '/citizen';
+                  navigate(targetPath);
                 }}
                 className={`w-full text-left px-4 py-2 text-xs font-medium ${
                   selectedStation === 'All Stations'
@@ -194,6 +196,8 @@ export default function Header({ onToggleSidebar }) {
                   onClick={() => {
                     setSelectedStation(st.name || st.nodeId);
                     setIsStationOpen(false);
+                    const targetPath = location.pathname.startsWith('/citizen/trends') ? '/citizen/trends' : '/citizen';
+                    navigate(`${targetPath}?nodeId=${encodeURIComponent(st.nodeId)}`);
                   }}
                   className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center justify-between ${
                     selectedStation === (st.name || st.nodeId)
@@ -214,7 +218,7 @@ export default function Header({ onToggleSidebar }) {
           <span className="font-mono text-[11px]">{currentTime || 'Oct 10, 2026  10:27 PM'}</span>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DDF8E8] text-[#15803D] border border-[#A7F3D0] font-medium text-[11px]">
             <span className="w-2 h-2 rounded-full bg-[#15803D] animate-pulse" />
-            <span>Live Data</span>
+            <span>Simulated Live</span>
           </div>
         </div>
 

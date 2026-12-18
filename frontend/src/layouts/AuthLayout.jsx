@@ -19,7 +19,7 @@ export default function AuthLayout({ children }) {
       {/* Background Approved Transparent Pipeline Water Flow Visual */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none transition-transform duration-1000"
-        style={{ backgroundImage: `url('/images/pipeline-water.png')` }}
+        style={{ backgroundImage: `url('/images/pipeline-water.jpg')` }}
       />
       {/* Subtle Directional Dark-Blue Overlay keeping transparent pipeline & water stream clearly visible */}
       <div className="absolute inset-0 bg-gradient-to-b from-slate-900/35 via-slate-900/15 to-slate-950/45 pointer-events-none" />

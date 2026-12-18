@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -7,7 +8,8 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ReferenceLine
+  ReferenceLine,
+  Legend
 } from 'recharts';
 import CitizenLayout from '../../layouts/CitizenLayout';
 import Button from '../../components/common/Button';
@@ -67,16 +69,32 @@ function ParameterTooltip({ active, payload, label, unit, name }) {
 }
 
 export default function CitizenTrendsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialParamNode = searchParams.get('nodeId');
+
   const [stations, setStations] = useState(DEMO_STATIONS);
-  const [selectedStation, setSelectedStation] = useState('NODE-01-INDORE-WARD12');
+  const [selectedStation, setSelectedStation] = useState(initialParamNode || 'NODE-01-INDORE-WARD12');
   const [timeRange, setTimeRange] = useState('24H');
   const [readings, setReadings] = useState([]);
-  const [latestReading, setLatestReading] = useState(DEMO_LATEST_READINGS_BY_NODE['NODE-01-INDORE-WARD12']);
+  const [latestReading, setLatestReading] = useState(
+    DEMO_LATEST_READINGS_BY_NODE[initialParamNode] || DEMO_LATEST_READINGS_BY_NODE['NODE-01-INDORE-WARD12']
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isDemo, setIsDemo] = useState(true);
 
-  // Load available sensor stations
+  useEffect(() => {
+    if (initialParamNode && initialParamNode !== selectedStation) {
+      setSelectedStation(initialParamNode);
+    }
+  }, [initialParamNode]);
+
+  const handleStationSelect = (nextNodeId) => {
+    setSelectedStation(nextNodeId);
+    setSearchParams({ nodeId: nextNodeId }, { replace: true });
+  };
+
+  // Load available virtual monitoring stations
   useEffect(() => {
     let mounted = true;
     async function loadStations() {
@@ -84,17 +102,23 @@ export default function CitizenTrendsPage() {
         const res = await api.sensor.getNodes();
         if (mounted && res?.data?.length) {
           setStations(res.data);
-          setSelectedStation(res.data[0].nodeId);
+          if (!initialParamNode || !res.data.some((s) => s.nodeId === initialParamNode)) {
+            setSelectedStation((prev) => (res.data.some((s) => s.nodeId === prev) ? prev : res.data[0].nodeId));
+          }
           setIsDemo(false);
         } else if (mounted) {
           setStations(DEMO_STATIONS);
-          setSelectedStation(DEMO_STATIONS[0].nodeId);
+          if (!initialParamNode) {
+            setSelectedStation(DEMO_STATIONS[0].nodeId);
+          }
           setIsDemo(true);
         }
       } catch {
         if (mounted) {
           setStations(DEMO_STATIONS);
-          setSelectedStation(DEMO_STATIONS[0].nodeId);
+          if (!initialParamNode) {
+            setSelectedStation(DEMO_STATIONS[0].nodeId);
+          }
           setIsDemo(true);
         }
       }
@@ -127,50 +151,52 @@ export default function CitizenTrendsPage() {
             nodeId: selectedStation,
             from: fromDate,
             limit: 500
-          }).catch(() => null),
+          }),
           api.sensor.getLatestReading(selectedStation).catch(() => null)
         ]);
 
-        if (mounted) {
-          if (historyRes?.data && Array.isArray(historyRes.data) && historyRes.data.length > 0) {
-            const formatted = historyRes.data.map((r) => {
-              const d = new Date(r.timestamp);
-              const timeLabel = timeRange === '24H'
-                ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        if (!mounted) return;
+        const rows = Array.isArray(historyRes?.data) ? historyRes.data : [];
 
-              return {
-                time: timeLabel,
-                timestamp: r.timestamp,
-                pH: typeof r.pH === 'number' && Number.isFinite(r.pH) ? Number(r.pH.toFixed(2)) : null,
-                TDS: typeof r.tds === 'number' && Number.isFinite(r.tds) ? Math.round(r.tds) : null,
-                Turbidity: typeof r.turbidity === 'number' && Number.isFinite(r.turbidity) ? Number(r.turbidity.toFixed(2)) : null,
-                Temperature: typeof r.temperature === 'number' && Number.isFinite(r.temperature) ? Number(r.temperature.toFixed(1)) : null,
-                overallStatus: r.overallStatus || 'Safe',
-                isDemo: false
-              };
-            });
-            setReadings(formatted);
-            setIsDemo(false);
-          } else {
-            // Calibrated realistic demo historical telemetry
-            const demoData = getDemoHistoricalReadings({ nodeId: selectedStation, timeRange });
-            setReadings(demoData);
-            setIsDemo(true);
-          }
+        if (rows.length > 0) {
+          const formatted = rows.map((r) => {
+            const d = new Date(r.timestamp);
+            const timeLabel = timeRange === '24H'
+              ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 
-          if (latestRes?.data) {
-            setLatestReading(latestRes.data);
-          } else {
-            setLatestReading(DEMO_LATEST_READINGS_BY_NODE[selectedStation] || DEMO_LATEST_READING);
-          }
+            return {
+              time: timeLabel,
+              timestamp: r.timestamp,
+              pH: typeof r.pH === 'number' && Number.isFinite(r.pH) ? Number(r.pH.toFixed(2)) : null,
+              TDS: typeof r.tds === 'number' && Number.isFinite(r.tds) ? Math.round(r.tds) : null,
+              Turbidity: typeof r.turbidity === 'number' && Number.isFinite(r.turbidity) ? Number(r.turbidity.toFixed(2)) : null,
+              Temperature: typeof r.temperature === 'number' && Number.isFinite(r.temperature) ? Number(r.temperature.toFixed(1)) : null,
+              overallStatus: r.overallStatus || 'Safe',
+              isDemo: false
+            };
+          });
+          setReadings(formatted);
+          setIsDemo(false);
+        } else {
+          setReadings([]);
+          setIsDemo(false);
         }
-      } catch {
+
+        if (latestRes?.data && latestRes.data.nodeId === selectedStation) {
+          setLatestReading(latestRes.data);
+        } else if (rows.length > 0) {
+          setLatestReading(rows[rows.length - 1]);
+        } else {
+          setLatestReading(null);
+        }
+      } catch (err) {
         if (mounted) {
           const demoData = getDemoHistoricalReadings({ nodeId: selectedStation, timeRange });
           setReadings(demoData);
           setLatestReading(DEMO_LATEST_READINGS_BY_NODE[selectedStation] || DEMO_LATEST_READING);
           setIsDemo(true);
+          setError(err?.message || 'Backend telemetry unavailable — showing calibrated simulated preview.');
         }
       } finally {
         if (mounted) setLoading(false);
@@ -205,7 +231,7 @@ export default function CitizenTrendsPage() {
     if (!readings.length) return;
     const header = 'Timestamp,Time,Station_ID,pH,TDS_ppm,Turbidity_NTU,Temperature_C,Overall_Status,Data_Source\n';
     const rows = readings
-      .map((r) => `"${r.timestamp || ''}","${r.time}","${selectedStation}","${r.pH ?? ''}","${r.TDS ?? ''}","${r.Turbidity ?? ''}","${r.Temperature ?? ''}","${r.overallStatus}","${isDemo ? 'Simulated' : 'Actual'}"`)
+      .map((r) => `"${r.timestamp || ''}","${r.time}","${selectedStation}","${r.pH ?? ''}","${r.TDS ?? ''}","${r.Turbidity ?? ''}","${r.Temperature ?? ''}","${r.overallStatus}","${isDemo ? 'Simulated Preview' : 'Simulated (Backend)'}"`)
       .join('\n');
     const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -224,19 +250,33 @@ export default function CitizenTrendsPage() {
   return (
     <CitizenLayout>
       <div className="space-y-6">
-        {isDemo && (
-          <DemoBadge variant="banner" />
+        <DemoBadge
+          variant="banner"
+          message={
+            isDemo
+              ? `Simulated Historical Preview: Viewing calibrated 4-parameter curves for ${currentStationObj?.name || selectedStation}.`
+              : `Live Software Simulation Trends: Displaying stored simulated readings for ${currentStationObj?.name || selectedStation} (${selectedStation}).`
+          }
+        />
+
+        {error && (
+          <div
+            role="alert"
+            className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"
+          >
+            {error}
+          </div>
         )}
 
         {/* Header matching pale-blue / aqua branding */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-[#BAE6FD]">
           <div>
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E0F7FF] border border-[#BAE6FD] text-[#0284C7] text-xs font-bold uppercase tracking-wider mb-1">
-              <span>Telemetry Analytics &amp; Trends</span>
+              <span>Simulated Trends &amp; Analytics</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Water Quality Telemetry</h1>
-              {isDemo && <DemoBadge text="Simulated Dataset" />}
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Water Quality Trends</h1>
+              <DemoBadge text="Simulated Telemetry" />
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               Four independent time-series charts with dedicated axes and Bureau of Indian Standards (BIS IS 10500:2012) thresholds
@@ -246,10 +286,14 @@ export default function CitizenTrendsPage() {
           {/* Controls Bar: Station Selector, Common Date Range, Download */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Station dropdown */}
+            <label htmlFor="trends-station-select" className="text-xs font-semibold text-slate-600 hidden sm:inline">
+              Station:
+            </label>
             <select
+              id="trends-station-select"
               value={selectedStation}
-              onChange={(e) => setSelectedStation(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold bg-white border border-[#BAE6FD] rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0284C7] shadow-2xs"
+              onChange={(e) => handleStationSelect(e.target.value)}
+              className="px-3 py-2 text-xs font-semibold bg-white border border-[#BAE6FD] rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0284C7] shadow-2xs max-w-full min-w-0 truncate"
               aria-label="Select Monitoring Station"
             >
               {stations.map((s) => (
@@ -377,7 +421,9 @@ export default function CitizenTrendsPage() {
               >
                 {latestReading?.tds !== undefined
                   ? (latestReading.tds > 500 ? 'Elevated' : 'Good')
-                  : 'Good'}
+                  : readings.length > 0
+                  ? (readings[readings.length - 1]?.TDS > 500 ? 'Elevated' : 'Good')
+                  : 'No Data'}
               </Badge>
             </div>
             <div className="mt-3">
@@ -407,8 +453,10 @@ export default function CitizenTrendsPage() {
                 size="sm"
               >
                 {latestReading?.temperature !== undefined
-                  ? (latestReading.temperature > 35.0 ? 'Caution' : 'Normal')
-                  : 'Normal'}
+                  ? (latestReading.temperature > 40.0 ? 'High' : latestReading.temperature > 35.0 ? 'Caution' : 'Normal')
+                  : readings.length > 0
+                  ? (readings[readings.length - 1]?.Temperature > 40.0 ? 'High' : readings[readings.length - 1]?.Temperature > 35.0 ? 'Caution' : 'Normal')
+                  : 'No Data'}
               </Badge>
             </div>
             <div className="mt-3">
@@ -483,10 +531,14 @@ export default function CitizenTrendsPage() {
                       stroke="#94a3b8"
                       fontSize={11}
                       tickLine={false}
-                      domain={[5.5, 9.5]}
+                      domain={[
+                        (dataMin) => Math.min(5.5, Math.floor((dataMin ?? 6) - 0.5)),
+                        (dataMax) => Math.max(9.5, Math.ceil((dataMax ?? 8.5) + 0.5))
+                      ]}
                       label={{ value: 'pH', angle: -90, position: 'insideLeft', offset: 12, fill: '#64748b', fontSize: 11 }}
                     />
                     <Tooltip content={<ParameterTooltip unit="" name="pH" />} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <ReferenceLine
                       y={6.5}
                       stroke="#0284C7"
@@ -503,6 +555,7 @@ export default function CitizenTrendsPage() {
                     />
                     <Area
                       type="monotone"
+                      name="pH (Simulated)"
                       dataKey="pH"
                       stroke="#0284C7"
                       strokeWidth={2.5}
@@ -571,10 +624,11 @@ export default function CitizenTrendsPage() {
                       stroke="#94a3b8"
                       fontSize={11}
                       tickLine={false}
-                      domain={[0, 8.0]}
+                      domain={[0, (dataMax) => Math.max(8, Math.ceil((dataMax ?? 5) * 1.2))]}
                       label={{ value: 'Turbidity (NTU)', angle: -90, position: 'insideLeft', offset: 12, fill: '#64748b', fontSize: 11 }}
                     />
                     <Tooltip content={<ParameterTooltip unit="NTU" name="Turbidity" />} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <ReferenceLine
                       y={1.0}
                       stroke="#10B981"
@@ -591,6 +645,7 @@ export default function CitizenTrendsPage() {
                     />
                     <Area
                       type="monotone"
+                      name="Turbidity (Simulated)"
                       dataKey="Turbidity"
                       stroke="#D97706"
                       strokeWidth={2.5}
@@ -659,10 +714,11 @@ export default function CitizenTrendsPage() {
                       stroke="#94a3b8"
                       fontSize={11}
                       tickLine={false}
-                      domain={[100, 600]}
+                      domain={[0, (dataMax) => Math.max(600, Math.ceil((dataMax ?? 500) * 1.15))]}
                       label={{ value: 'TDS (ppm)', angle: -90, position: 'insideLeft', offset: 12, fill: '#64748b', fontSize: 11 }}
                     />
                     <Tooltip content={<ParameterTooltip unit="ppm" name="TDS" />} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <ReferenceLine
                       y={500}
                       stroke="#059669"
@@ -679,6 +735,7 @@ export default function CitizenTrendsPage() {
                     />
                     <Area
                       type="monotone"
+                      name="TDS (Simulated)"
                       dataKey="TDS"
                       stroke="#059669"
                       strokeWidth={2.5}
@@ -747,19 +804,28 @@ export default function CitizenTrendsPage() {
                       stroke="#94a3b8"
                       fontSize={11}
                       tickLine={false}
-                      domain={[15, 35]}
+                      domain={[10, (dataMax) => Math.max(42, Math.ceil((dataMax ?? 35) + 4))]}
                       label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft', offset: 12, fill: '#64748b', fontSize: 11 }}
                     />
                     <Tooltip content={<ParameterTooltip unit="°C" name="Temperature" />} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <ReferenceLine
                       y={35.0}
+                      stroke="#F59E0B"
+                      strokeDasharray="4 4"
+                      strokeWidth={1.5}
+                      label={{ value: 'Caution Threshold (35.0 °C)', fill: '#B45309', fontSize: 10, position: 'insideBottomLeft' }}
+                    />
+                    <ReferenceLine
+                      y={40.0}
                       stroke="#EF4444"
                       strokeDasharray="4 4"
                       strokeWidth={1.5}
-                      label={{ value: 'Threshold Limit (35.0 °C)', fill: '#DC2626', fontSize: 10, position: 'insideTopLeft' }}
+                      label={{ value: 'Max Limit (40.0 °C)', fill: '#DC2626', fontSize: 10, position: 'insideTopLeft' }}
                     />
                     <Area
                       type="monotone"
+                      name="Temperature (Simulated)"
                       dataKey="Temperature"
                       stroke="#EF4444"
                       strokeWidth={2.5}

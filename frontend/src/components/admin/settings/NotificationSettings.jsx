@@ -164,7 +164,7 @@ export default function NotificationSettings({
             <SettingField
               id="sms-provider"
               label="SMS Gateway Provider"
-              description="Backend SMS adapter driver. 'mock' logs alerts safely; 'twilio' uses environment credentials."
+              description="Backend SMS adapter driver. 'mock' records local audit logs only (no external SMS sent); 'twilio' uses environment credentials."
             >
               <select
                 id="sms-provider"
@@ -173,7 +173,7 @@ export default function NotificationSettings({
                 onChange={(e) => setProvider(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-white text-slate-900 border border-slate-300 rounded-lg text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition-colors"
               >
-                <option value="mock">mock (Simulated Gateway Adapter)</option>
+                <option value="mock">mock (Local Audit Log Only — No Carrier SMS)</option>
                 <option value="twilio">twilio (Twilio SMS Service)</option>
               </select>
             </SettingField>

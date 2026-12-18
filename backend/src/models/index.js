@@ -4,6 +4,7 @@ const Reading = require('./Reading');
 const Threshold = require('./Threshold');
 const Alert = require('./Alert');
 const Notification = require('./Notification');
+const NotificationConfig = require('./NotificationConfig');
 const ImageCheck = require('./ImageCheck');
 const ContactInquiry = require('./ContactInquiry');
 
@@ -14,6 +15,7 @@ module.exports = {
   Threshold,
   Alert,
   Notification,
+  NotificationConfig,
   ImageCheck,
   ContactInquiry
 };

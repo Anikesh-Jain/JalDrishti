@@ -1,123 +1,5 @@
 const { Reading, SensorNode } = require('../models');
 const thresholdService = require('../services/thresholdService');
-const alertService = require('../services/alertService');
-const notificationService = require('../services/notificationService');
-const { maskPhoneNumber } = require('../services/notificationConfigService');
-const { hashDeviceKey } = require('../utils/deviceKey');
-
-/**
- * Ingest and persist a validated IoT water-quality reading.
- * POST /api/sensor/readings
- */
-const ingestReading = async (req, res, next) => {
-  try {
-    const readingData = req.validatedReading;
-
-    // 1. Create and persist Reading document in MongoDB
-    const reading = await Reading.create({
-      nodeId: readingData.nodeId,
-      pH: readingData.pH,
-      turbidity: readingData.turbidity,
-      tds: readingData.tds,
-      temperature: readingData.temperature,
-      timestamp: readingData.timestamp
-    });
-
-    // 2. Update SensorNode lastSeen timestamp
-    await SensorNode.updateOne(
-      { _id: req.sensorNode._id },
-      { $set: { lastSeen: new Date() } }
-    );
-
-    // 3. Phase 8: Evaluate reading against active configured thresholds
-    let evaluation = null;
-    try {
-      evaluation = await thresholdService.evaluateAndClassify(reading);
-      if (evaluation && evaluation.overallStatus) {
-        await Reading.updateOne(
-          { _id: reading._id },
-          { $set: { overallStatus: evaluation.overallStatus } }
-        );
-        reading.overallStatus = evaluation.overallStatus;
-      }
-    } catch (evalError) {
-      console.warn('[SensorController] Threshold evaluation warning:', evalError.message);
-    }
-
-    // 4. Phase 9: Alert lifecycle & debounce processing
-    let alertsSummary = null;
-    try {
-      if (evaluation) {
-        alertsSummary = await alertService.processReadingAlerts(reading, evaluation);
-      }
-    } catch (alertError) {
-      console.warn('[SensorController] Alert lifecycle warning:', alertError.message);
-    }
-
-    // 5. Phase 10: Notification dispatch for newly created active alerts
-    let notificationsSummary = null;
-    try {
-      if (alertsSummary && alertsSummary.created && alertsSummary.created.length > 0) {
-        notificationsSummary = await notificationService.handleNewAlerts(alertsSummary.created, reading);
-      }
-    } catch (notifError) {
-      console.warn('[SensorController] Notification dispatch warning:', notifError.message);
-    }
-
-    // 6. Return minimal, sanitized success response
-    return res.status(201).json({
-      success: true,
-      message: 'Sensor reading recorded successfully',
-      reading: {
-        id: reading._id.toString(),
-        nodeId: reading.nodeId,
-        timestamp: reading.timestamp,
-        pH: reading.pH,
-        turbidity: reading.turbidity,
-        tds: reading.tds,
-        temperature: reading.temperature,
-        overallStatus: reading.overallStatus
-      },
-      evaluation: evaluation ? {
-        hasBreach: evaluation.hasBreach,
-        breachedParameters: evaluation.breachedParameters,
-        overallStatus: evaluation.overallStatus
-      } : null,
-      alerts: alertsSummary ? {
-        createdCount: alertsSummary.created.length,
-        maintainedCount: alertsSummary.maintained.length,
-        resolvedCount: alertsSummary.resolved.length,
-        created: alertsSummary.created.map((a) => ({
-          id: a._id.toString(),
-          parameter: a.parameter,
-          direction: a.direction,
-          status: a.status
-        })),
-        resolved: alertsSummary.resolved.map((a) => ({
-          id: a._id.toString(),
-          parameter: a.parameter,
-          direction: a.direction,
-          status: a.status
-        }))
-      } : null,
-      notifications: notificationsSummary ? {
-        sentCount: notificationsSummary.filter((n) => n.deliveryStatus === 'Sent').length,
-        failedCount: notificationsSummary.filter((n) => n.deliveryStatus === 'Failed').length,
-        total: notificationsSummary.length,
-        items: notificationsSummary.map((n) => ({
-          id: n._id ? n._id.toString() : null,
-          alertId: n.alertId ? n.alertId.toString() : null,
-          recipient: maskPhoneNumber(n.recipient),
-          deliveryStatus: n.deliveryStatus,
-          channel: n.channel
-        }))
-      } : null
-    });
-  } catch (error) {
-    console.error('[SensorController Ingestion Error]:', error.message);
-    next(error);
-  }
-};
 
 /**
  * Retrieve the latest available sensor reading with sanitized citizen-safe metadata.
@@ -129,12 +11,27 @@ const getLatestReading = async (req, res, next) => {
     let reading = null;
 
     if (nodeId && typeof nodeId === 'string' && nodeId.trim()) {
-      reading = await Reading.findOne({ nodeId: nodeId.trim().toUpperCase() })
-        .sort({ timestamp: -1, createdAt: -1 })
-        .lean();
+      const normalizedNodeId = nodeId.trim().toUpperCase();
+      const [latestDoc, nodeDoc] = await Promise.all([
+        Reading.findOne({ nodeId: normalizedNodeId })
+          .sort({ timestamp: -1, createdAt: -1 })
+          .lean(),
+        SensorNode.findOne({ nodeId: normalizedNodeId })
+          .select('nodeId name location status lastSeen')
+          .lean()
+      ]);
+      reading = latestDoc;
+      if (!reading) {
+        return res.status(200).json({
+          success: true,
+          data: null,
+          message: 'No sensor readings available'
+        });
+      }
+      var prefetchedNode = nodeDoc;
     } else {
       // Prioritize finding the latest telemetry reading from registered active sensor nodes
-      const registeredNodes = await SensorNode.find({}).select('nodeId').lean();
+      const registeredNodes = await SensorNode.find({}).select('nodeId name location status lastSeen').lean();
       const registeredNodeIds = registeredNodes.map((n) => n.nodeId);
 
       if (registeredNodeIds.length > 0) {
@@ -151,6 +48,9 @@ const getLatestReading = async (req, res, next) => {
           .sort({ timestamp: -1, createdAt: -1 })
           .lean();
       }
+      if (reading) {
+        var prefetchedNode = registeredNodes.find((n) => n.nodeId === reading.nodeId) || null;
+      }
     }
 
     if (!reading) {
@@ -161,9 +61,11 @@ const getLatestReading = async (req, res, next) => {
       });
     }
 
-    const node = await SensorNode.findOne({ nodeId: reading.nodeId })
-      .select('nodeId name location status lastSeen')
-      .lean();
+    const node = prefetchedNode !== undefined
+      ? prefetchedNode
+      : await SensorNode.findOne({ nodeId: reading.nodeId })
+          .select('nodeId name location status lastSeen')
+          .lean();
 
     // Phase 16: Authoritative parameter-level status evaluation via backend thresholdService
     let evaluation = null;
@@ -316,9 +218,21 @@ const getHistoricalReadings = async (req, res, next) => {
  */
 const getSensorNodes = async (req, res, next) => {
   try {
+    const includeLatest = req.query.includeLatest === 'true';
     const nodes = await SensorNode.find()
-      .select('nodeId name location status lastSeen')
+      .select('nodeId name stationType isVirtual location status lastSeen simulationProfile')
       .lean();
+
+    let latestByNode = null;
+    if (includeLatest && nodes.length > 0) {
+      const nodeIds = nodes.map((n) => n.nodeId);
+      const latestDocs = await Reading.aggregate([
+        { $match: { nodeId: { $in: nodeIds } } },
+        { $sort: { timestamp: -1, createdAt: -1 } },
+        { $group: { _id: '$nodeId', doc: { $first: '$$ROOT' } } }
+      ]);
+      latestByNode = new Map(latestDocs.map((entry) => [entry._id, entry.doc]));
+    }
 
     // Map each node to safe, sanitized format ensuring valid coordinates
     const sanitizedNodes = nodes.map((node) => {
@@ -328,10 +242,13 @@ const getSensorNodes = async (req, res, next) => {
         typeof lat === 'number' && !isNaN(lat) && lat >= -90 && lat <= 90 &&
         typeof lng === 'number' && !isNaN(lng) && lng >= -180 && lng <= 180;
 
-      return {
+      const base = {
         id: node._id.toString(),
         nodeId: node.nodeId,
         name: node.name,
+        stationType: node.stationType || 'Virtual Station',
+        isVirtual: node.isVirtual !== false,
+        activeScenario: node.simulationProfile?.activeScenario || 'normal',
         location: {
           latitude: hasValidCoords ? lat : null,
           longitude: hasValidCoords ? lng : null,
@@ -341,6 +258,26 @@ const getSensorNodes = async (req, res, next) => {
         status: node.status || 'Unknown',
         lastSeen: node.lastSeen || null
       };
+
+      if (includeLatest) {
+        const latest = latestByNode ? latestByNode.get(node.nodeId) : null;
+        base.latestReading = latest
+          ? {
+              id: latest._id.toString(),
+              nodeId: latest.nodeId,
+              pH: latest.pH,
+              turbidity: latest.turbidity,
+              tds: latest.tds,
+              temperature: latest.temperature,
+              overallStatus: latest.overallStatus || 'Safe',
+              source: latest.source || 'simulated',
+              scenario: latest.scenario || 'normal',
+              timestamp: latest.timestamp || latest.createdAt
+            }
+          : null;
+      }
+
+      return base;
     });
 
     return res.status(200).json({
@@ -354,12 +291,12 @@ const getSensorNodes = async (req, res, next) => {
 };
 
 /**
- * Register a new IoT sensor station (Admin-only)
+ * Register a new virtual monitoring station (Admin-only)
  * POST /api/sensor/nodes
  */
 const createSensorNode = async (req, res, next) => {
   try {
-    const { nodeId, name, location, status, deviceKey } = req.body;
+    const { nodeId, name, location, status, stationType, simulationProfile } = req.body;
 
     if (!nodeId || typeof nodeId !== 'string' || !nodeId.trim()) {
       return res.status(400).json({ error: 'Sensor Node ID is required' });
@@ -388,33 +325,36 @@ const createSensorNode = async (req, res, next) => {
       return res.status(409).json({ error: `Sensor node '${normalizedNodeId}' already exists` });
     }
 
-    const rawKey = deviceKey && typeof deviceKey === 'string' && deviceKey.trim()
-      ? deviceKey.trim()
-      : `KEY_${normalizedNodeId}_SECURE`;
-
-    const deviceKeyHash = hashDeviceKey(rawKey);
     const validStatus = ['Online', 'Offline', 'Maintenance'].includes(status) ? status : 'Online';
+    const validTypes = ['Lake Intake', 'River Canal', 'Wetland Reservoir', 'Distribution Point', 'Virtual Station'];
+    const resolvedStationType = validTypes.includes(stationType) ? stationType : 'Virtual Station';
 
     const newNode = await SensorNode.create({
       nodeId: normalizedNodeId,
       name: name.trim(),
+      stationType: resolvedStationType,
+      isVirtual: true,
       location: {
         latitude: lat,
         longitude: lng,
         address: location?.address ? location.address.trim() : ''
       },
-      deviceKeyHash,
+      simulationProfile: simulationProfile && typeof simulationProfile === 'object'
+        ? simulationProfile
+        : undefined,
       status: validStatus,
       lastSeen: new Date()
     });
 
     return res.status(201).json({
       success: true,
-      message: 'Sensor node registered successfully',
+      message: 'Virtual station registered successfully',
       data: {
         id: newNode._id.toString(),
         nodeId: newNode.nodeId,
         name: newNode.name,
+        stationType: newNode.stationType,
+        isVirtual: newNode.isVirtual,
         location: newNode.location,
         status: newNode.status,
         lastSeen: newNode.lastSeen
@@ -426,7 +366,7 @@ const createSensorNode = async (req, res, next) => {
 };
 
 /**
- * Update an existing sensor station's metadata or status (Admin-only)
+ * Update an existing virtual station's metadata or status (Admin-only)
  * PATCH /api/sensor/nodes/:nodeId
  */
 const updateSensorNode = async (req, res, next) => {
@@ -442,7 +382,7 @@ const updateSensorNode = async (req, res, next) => {
       return res.status(404).json({ error: `Sensor node '${normalizedNodeId}' not found` });
     }
 
-    const { name, location, status, deviceKey } = req.body;
+    const { name, location, status, stationType } = req.body;
 
     if (name && typeof name === 'string' && name.trim().length >= 2) {
       node.name = name.trim();
@@ -450,6 +390,11 @@ const updateSensorNode = async (req, res, next) => {
 
     if (status && ['Online', 'Offline', 'Maintenance'].includes(status)) {
       node.status = status;
+    }
+
+    const validTypes = ['Lake Intake', 'River Canal', 'Wetland Reservoir', 'Distribution Point', 'Virtual Station'];
+    if (stationType && validTypes.includes(stationType)) {
+      node.stationType = stationType;
     }
 
     if (location) {
@@ -464,19 +409,17 @@ const updateSensorNode = async (req, res, next) => {
       }
     }
 
-    if (deviceKey && typeof deviceKey === 'string' && deviceKey.trim()) {
-      node.deviceKeyHash = hashDeviceKey(deviceKey.trim());
-    }
-
     await node.save();
 
     return res.status(200).json({
       success: true,
-      message: 'Sensor node updated successfully',
+      message: 'Virtual station updated successfully',
       data: {
         id: node._id.toString(),
         nodeId: node.nodeId,
         name: node.name,
+        stationType: node.stationType,
+        isVirtual: node.isVirtual,
         location: node.location,
         status: node.status,
         lastSeen: node.lastSeen
@@ -514,7 +457,6 @@ const deleteSensorNode = async (req, res, next) => {
 };
 
 module.exports = {
-  ingestReading,
   getLatestReading,
   getHistoricalReadings,
   getSensorNodes,

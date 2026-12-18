@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
  * JalDrishti Official Brand Emblem & Logo
  *
  * Water droplet examined under a magnifying glass representing
- * IoT water quality inspection, scientific analysis, and precision monitoring.
+ * software-simulated water quality inspection, scientific analysis, and precision monitoring.
  * Uses the user-supplied high-resolution brand asset.
  */
 export function LogoIcon({ size = 36, className = '' }) {
@@ -16,6 +16,7 @@ export function LogoIcon({ size = 36, className = '' }) {
       alt="JalDrishti Water Quality Inspection Emblem"
       width={size}
       height={size}
+      decoding="async"
       className={`shrink-0 object-contain rounded-lg drop-shadow-xs ${className}`}
       style={{ width: `${size}px`, height: `${size}px` }}
     />

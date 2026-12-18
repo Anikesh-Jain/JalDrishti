@@ -55,7 +55,7 @@ export default function Footer() {
           <div className="lg:col-span-2 space-y-4">
             <BrandLogoLink size={40} dark={false} tagline={true} />
             <p className="text-xs text-[#475569] leading-relaxed max-w-sm">
-              Continuous IoT-based multi-parameter water quality monitoring and automated early warning system. Empowering communities with actionable safety telemetry.
+              Continuous software-simulated multi-parameter water quality monitoring and automated early warning system. Empowering communities with transparent safety telemetry.
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-[#BAE6FD] text-[11px] text-[#334155] shadow-xs">
               <span className={`w-2 h-2 rounded-full ${apiOnline ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />

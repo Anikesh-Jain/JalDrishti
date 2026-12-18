@@ -27,7 +27,7 @@ import {
 import api from '../services/api';
 import {
   Stage1SensorVisual,
-  Stage2WifiBlynkVisual,
+  Stage2SimulationVisual,
   Stage3BackendVisual,
   Stage4WebAppVisual
 } from '../components/home/ArchitectureVisuals';
@@ -70,6 +70,12 @@ export default function HomePage() {
   const [activeFaq, setActiveFaq] = useState(null);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setLatestReading(DEMO_LATEST_READING);
+      setIsDemo(true);
+      return;
+    }
+
     let mounted = true;
     async function loadLatest() {
       try {
@@ -92,7 +98,7 @@ export default function HomePage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const dashboardPath = user?.role === 'Admin' ? '/admin' : '/citizen';
 
@@ -132,15 +138,15 @@ export default function HomePage() {
   const faqs = [
     {
       q: 'What is JalDrishti and how does it work?',
-      a: 'JalDrishti is an IoT-based water quality monitoring platform designed to make water quality information transparent, accessible, and easy to interpret. It pairs ready-made sensor devices installed in community or household distribution lines with an intuitive web application. The platform continuously ingests telemetry, tracks historical trends, detects unusual deviations against reference benchmarks, provides interactive GIS station maps, and generates downloadable reports. Citizens can monitor community water sources and receive timely advisories.'
+      a: 'JalDrishti is a software-based water quality monitoring and simulation platform designed to make water quality information transparent, accessible, and easy to analyze. It simulates four calibrated virtual Indore monitoring stations on a 30-second cycle across pH, turbidity, TDS, and water temperature, stores every reading in MongoDB, evaluates against BIS IS 10500:2012 benchmarks, renders GIS maps and trend charts, and triggers automated early-warning alerts.'
     },
     {
-      q: 'What does the ready-made sensor device measure?',
-      a: 'The ready-made hardware unit measures four fundamental physical and chemical indicators: Hydrogen-ion concentration (pH), Optical Turbidity (in NTU), Total Dissolved Solids (TDS in ppm / mg/L), and Water Temperature (in °C). The unit is pre-assembled and enclosed for inline plumbing or tank deployment, eliminating any manual breadboarding or wiring by the user.'
+      q: 'Which water-quality parameters are monitored?',
+      a: 'JalDrishti tracks exactly four standardized indicators across every virtual station, chart, alert, and CSV report: Hydrogen-ion concentration (pH), Optical Turbidity (in NTU), Total Dissolved Solids (TDS in ppm / mg/L), and Water Temperature (in °C).'
     },
     {
       q: 'What do pH, turbidity, TDS, and temperature indicate?',
-      a: 'Each parameter provides distinct insight into water conditions: pH measures acidity or basicity (affecting pipe corrosion, metallic leaching, and chlorine disinfection efficacy); Turbidity measures cloudiness from suspended micro-particles, silt, or colloidal organic matter (a key operational indicator of filtration integrity or distribution disturbance); TDS measures total inorganic mineral salts (calcium, magnesium, chloride, sulfates) and dissolved matter that influence taste and hardness; and Water Temperature influences biochemical activity and dissolved oxygen dynamics.'
+      a: 'Each parameter provides distinct insight into water conditions: pH measures acidity or basicity (affecting pipe corrosion, metallic leaching, and chlorine disinfection efficacy); Turbidity measures cloudiness from suspended micro-particles, silt, or colloidal organic matter (a key operational indicator of filtration integrity or distribution disturbance); TDS measures total inorganic mineral salts (calcium, magnesium, chloride, sulfates) and dissolved matter that influence taste and hardness; and Water Temperature influences chemical reaction rates and microbial activity.'
     },
     {
       q: 'Which water quality standards and reference thresholds does JalDrishti use?',
@@ -148,19 +154,19 @@ export default function HomePage() {
     },
     {
       q: 'How does the automated early warning and alert engine function?',
-      a: 'As telemetry arrives via the ingestion pipeline, the backend threshold engine compares each parameter against the multi-tier reference limits. If any value exceeds acceptable or permissible boundaries, the system automatically registers an active breach, marks the station on the public map, renders clear warning indicators on citizen dashboards, and dispatches debounced SMS and notification alerts to subscribed community members to avoid repetitive alert spam.'
+      a: 'Whenever simulated station readings are generated and persisted, the backend threshold engine compares all four parameters against active limits. If any value crosses permissible bounds (for instance during Monsoon Runoff, Industrial Effluent, Temperature Spike, or Algal Bloom scenarios), the platform automatically creates or updates a deduplicated active alert, highlights the station on the map, and logs debounced SMS notifications.'
     },
     {
-      q: 'How does the ready-made sensor device connect to the application?',
-      a: 'The device connects via 2.4 GHz Wi-Fi using the ESP32-S3 microcontroller and the Blynk IoT cloud infrastructure. During initial setup, the device broadcasts a temporary local configuration network (SoftAP at 192.168.4.1). Citizens enter their local Wi-Fi credentials and device token directly in their web browser. Wi-Fi credentials remain strictly on the local device and are never sent to external servers. Once online, readings stream securely to Blynk and are routed into the JalDrishti database via configured webhooks.'
+      q: 'How does the simulation engine generate realistic station data?',
+      a: 'The backend auto-scheduler maintains station-specific baselines and smooth diurnal cycles for all four Indore stations (Bilawali Lake Intake, Pipliyapala Regional Lake, Khan River Diversion Canal, and Sirpur Ramsar Wetland). Every 30 seconds, bounded step deltas update readings smoothly without erratic jumps, and Administrators can switch environmental scenarios or trigger recovery to normal via the Admin Portal.'
     },
     {
-      q: 'What can citizens do if they do not have a sensor device?',
-      a: 'Citizens do not need a personal sensor device to benefit from JalDrishti. Anyone can freely access the public portal to inspect active community monitoring stations on the interactive map, examine real-time and historical 4-parameter trend charts, download municipal water quality summaries, view real-time contamination alerts, and submit surface water photos for AI-assisted image screening.'
+      q: 'What can citizens explore in JalDrishti?',
+      a: 'Citizens can inspect all four virtual Indore monitoring stations on the interactive GIS map, explore real-time and historical 4-parameter trend charts, review active contamination advisories, download municipal water quality reports, and submit surface water photos for AI-assisted visual image screening.'
     },
     {
       q: 'What can AI water image screening determine, and what are its limitations?',
-      a: 'The complementary AI screening tool uses Google Gemini Vision to conduct preliminary visual inspection of surface water photographs, identifying visible cues such as severe discoloration, heavy colloidal cloudiness, surface oil sheens, or algal blooms. However, AI image screening CANNOT detect dissolved chemical contaminants, microscopic bacteria, heavy metals (such as arsenic or lead), or odorless toxins. It serves exclusively as an auxiliary visual screening aid and never replaces physical probe telemetry or certified laboratory testing.'
+      a: 'The complementary AI screening tool uses Google Gemini Vision to conduct preliminary visual inspection of surface water photographs, identifying visible cues such as severe discoloration, heavy colloidal cloudiness, surface oil sheens, or algal blooms. However, AI image screening CANNOT detect dissolved chemical contaminants, microscopic bacteria, heavy metals (such as arsenic or lead), or odorless toxins. It serves exclusively as an auxiliary visual screening aid and never replaces certified laboratory testing.'
     }
   ];
 
@@ -212,16 +218,7 @@ export default function HomePage() {
       thresholdLabel: 'Ambient Standard: 30°C',
       color: '#F59E0B',
       safeBand: '10 — 40 °C',
-      description: 'Controls dissolved gas solubility and biological kinetics in water.'
-    },
-    dissolvedOxygen: {
-      name: 'Dissolved Oxygen',
-      unit: 'mg/L',
-      threshold: 6.0,
-      thresholdLabel: 'Healthy Min: 6.0 mg/L',
-      color: '#06B6D4',
-      safeBand: '≥ 6.0 mg/L',
-      description: 'Aeration level critical for aquatic health and freshwater freshness.'
+      description: 'Controls chemical reaction rates and microbial proliferation kinetics in water.'
     }
   };
 
@@ -258,7 +255,7 @@ export default function HomePage() {
               {/* Pill badge */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/60 border border-[#BAE6FD]/40 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-[#38BDF8] animate-ping" />
-                <span>Continuous IoT Telemetry & Early Warning System</span>
+                <span>Software-Simulated Monitoring &amp; Early Warning System</span>
               </div>
 
               {/* Primary Headline */}
@@ -271,7 +268,7 @@ export default function HomePage() {
 
               {/* Supporting Subheadline */}
               <p className="text-base sm:text-lg text-white/95 max-w-xl font-normal leading-relaxed drop-shadow-md">
-                JalDrishti monitors community water quality in real time—combining calibrated IoT sensor telemetry, automated threshold alerts, and AI visual screening to protect drinking water infrastructure.
+                JalDrishti monitors community water quality in real time—combining continuous 4-parameter station simulation, automated BIS IS 10500 threshold alerts, and AI visual screening to protect drinking water infrastructure.
               </p>
 
               {/* Action Buttons */}
@@ -367,8 +364,8 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {/* Secondary 3 Parameters */}
-                  <div className="grid grid-cols-3 gap-2 py-0.5 text-center">
+                  {/* Secondary 2 Parameters */}
+                  <div className="grid grid-cols-2 gap-2 py-0.5 text-center">
                     <div className="p-2 rounded-lg bg-[#F0FAFF] border border-[#BAE6FD]/70">
                       <span className="text-[10px] text-[#64748B] block font-medium">Turbidity</span>
                       <span className="text-xs font-semibold text-[#0284C7] mt-0.5 block font-mono">
@@ -381,12 +378,6 @@ export default function HomePage() {
                         {typeof latestReading?.temperature === 'number' ? `${latestReading.temperature.toFixed(1)} °C` : '23.8 °C'}
                       </span>
                     </div>
-                    <div className="p-2 rounded-lg bg-[#F0FAFF] border border-[#BAE6FD]/70">
-                      <span className="text-[10px] text-[#64748B] block font-medium">Dissolved O₂</span>
-                      <span className="text-xs font-semibold text-teal-600 mt-0.5 block font-mono">
-                        {typeof latestReading?.dissolvedOxygen === 'number' ? `${latestReading.dissolvedOxygen.toFixed(1)} mg/L` : '7.2 mg/L'}
-                      </span>
-                    </div>
                   </div>
 
                   <div className="pt-2 flex items-center justify-between text-xs text-[#475569] border-t border-[#BAE6FD]">
@@ -394,11 +385,11 @@ export default function HomePage() {
                       Node: {latestReading?.nodeName || latestReading?.nodeId || 'Bilawali Lake Intake'}
                     </span>
                     <span className="shrink-0 text-[#0284C7] text-[11px] font-medium">
-                      {isDemo ? '● Simulated Stream' : '● Live IoT Stream'}
+                      {isDemo ? '● Simulated Preview' : '● Simulated Stream'}
                     </span>
                   </div>
                   <p className="text-[10px] text-[#64748B] text-center italic">
-                    {isDemo ? 'Calibrated simulated telemetry demonstrating real-time ingestion' : 'Real-time telemetry stream from municipal monitoring node'}
+                    {isDemo ? 'Calibrated simulated readings demonstrating real-time monitoring' : 'Live software-simulated stream from virtual monitoring station'}
                   </p>
                 </div>
               </div>
@@ -457,11 +448,11 @@ export default function HomePage() {
               </h2>
 
               <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                JalDrishti is an IoT-based water quality monitoring platform designed to make water quality information easier to access and understand. It combines a ready-made sensor device that monitors parameters such as pH, turbidity, total dissolved solids (TDS), and temperature with a web application that presents readings, historical trends, alerts, maps, and reports.
+                JalDrishti is a software-based water quality monitoring and simulation platform designed to make water quality dynamics easier to access and understand. It combines a continuous 30-second backend simulation engine for four virtual Indore stations—tracking pH, turbidity, total dissolved solids (TDS), and temperature—with a web application that presents simulated readings, historical trends, threshold alerts, maps, and reports.
               </p>
 
               <p className="text-sm text-[#475569] leading-relaxed">
-                Citizens without a sensor device can also explore available water quality information and use AI-assisted image screening as a complementary feature. JalDrishti aims to support continuous monitoring, early awareness of unusual readings, and more transparent communication about water quality.
+                Citizens can inspect virtual station readings, explore environmental scenario behavior, and use AI-assisted image screening as a complementary tool. JalDrishti supports continuous monitoring education, early awareness of threshold breaches, and transparent water quality reporting.
               </p>
 
               {/* Two Core Pillar Cards */}
@@ -470,9 +461,9 @@ export default function HomePage() {
                   <div className="w-8 h-8 rounded-lg bg-[#E0F7FF] text-[#0284C7] flex items-center justify-center font-bold text-xs mb-3">
                     <ActivityIcon className="w-4 h-4 text-[#0284C7]" />
                   </div>
-                  <h4 className="text-sm font-bold text-[#1E293B]">Continuous Telemetry</h4>
+                  <h4 className="text-sm font-bold text-[#1E293B]">Continuous Simulation</h4>
                   <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-                    Automated multi-parameter sensor updates every 30 seconds with immediate reference threshold checking.
+                    Automated 4-parameter virtual station updates every 30 seconds with immediate reference threshold checking.
                   </p>
                 </div>
 
@@ -504,6 +495,8 @@ export default function HomePage() {
                   <img
                     src="/images/sample-water.jpg"
                     alt="Water Quality Monitoring and Laboratory Probe Analysis"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/30 to-transparent" />
@@ -511,7 +504,7 @@ export default function HomePage() {
                   {/* Top Badge */}
                   <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md border border-white/50 text-xs font-bold text-[#0284C7] shadow-sm flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>In-Situ Telemetry Node</span>
+                    <span>Virtual Station Network</span>
                   </div>
 
                   {/* Bottom Text Overlay */}
@@ -539,8 +532,8 @@ export default function HomePage() {
                     <span className="text-xs font-semibold text-[#15803D] mt-0.5 block">BIS IS 10500</span>
                   </div>
                   <div className="p-2 rounded-xl bg-[#F0FAFF] border border-[#BAE6FD]/70">
-                    <span className="text-[10px] text-[#64748B] block font-medium">Telemetry</span>
-                    <span className="text-xs font-semibold text-[#0284C7] mt-0.5 block">Wi-Fi / REST</span>
+                    <span className="text-[10px] text-[#64748B] block font-medium">Mode</span>
+                    <span className="text-xs font-semibold text-[#0284C7] mt-0.5 block">Software Sim</span>
                   </div>
                 </div>
               </div>
@@ -562,7 +555,7 @@ export default function HomePage() {
               Essential Water Quality Indicators
             </h2>
             <p className="text-sm text-[#475569] mt-3 leading-relaxed">
-              JalDrishti continuously measures four core physical and chemical indicators to detect contamination before municipal water reaches household taps, benchmarked strictly against Bureau of Indian Standards (BIS IS 10500:2012).
+              JalDrishti continuously simulates four standardized water quality indicators to model contamination dynamics and evaluate threshold alerts strictly against Bureau of Indian Standards (BIS IS 10500:2012).
             </p>
           </div>
 
@@ -738,7 +731,7 @@ export default function HomePage() {
             <div className="flex justify-center pt-1">
               <DemoBadge
                 variant="banner"
-                message="Simulated Demonstration Telemetry: The readings, historical charts, and alert states displayed below simulate live IoT sensors streaming from 4 Indore water intake and distribution points."
+                message="Simulated Demonstration: The readings, historical charts, and alert states displayed below illustrate JalDrishti's software simulation engine across 4 Indore water intake and distribution points."
               />
             </div>
           </div>
@@ -798,7 +791,7 @@ export default function HomePage() {
                   <DemoBadge size="xs" label="Simulated Live Node" />
                 </div>
                 <p className="text-xs text-[#64748B]">
-                  Coordinates: {currentStation.location.latitude.toFixed(4)}° N, {currentStation.location.longitude.toFixed(4)}° E • Hardware: ESP32-S3 IoT Gateway • Heartbeat: 30s Interval
+                  Coordinates: {currentStation.location.latitude.toFixed(4)}° N, {currentStation.location.longitude.toFixed(4)}° E • Type: Virtual Monitoring Station • Simulation Cadence: 30s Interval
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -817,8 +810,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 5 Real-Time Telemetry Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            {/* 4 Real-Time Telemetry Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               {/* pH */}
               <div className="p-4 rounded-2xl bg-white border border-[#BAE6FD] shadow-xs hover:border-[#38BDF8] transition-all">
                 <div className="flex items-center justify-between">
@@ -885,28 +878,8 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Dissolved Oxygen */}
-              <div className="p-4 rounded-2xl bg-white border border-[#BAE6FD] shadow-xs hover:border-[#38BDF8] transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-[#0284C7] uppercase tracking-wide">Dissolved O₂</span>
-                  <DemoBadge size="xs" label="Sim" />
-                </div>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="text-2xl font-semibold font-mono text-[#1E293B]">
-                    {stationReading.dissolvedOxygen?.toFixed(1) || '7.2'}
-                  </span>
-                  <span className="text-xs font-semibold text-[#64748B]">mg/L</span>
-                </div>
-                <div className="mt-2 pt-2 border-t border-[#BAE6FD]/60 flex items-center justify-between text-[10px]">
-                  <span className="text-[#64748B]">Min ≥ 6.0 mg/L</span>
-                  <span className="px-1.5 py-0.5 rounded font-bold bg-[#DDF8E8] text-[#15803D]">
-                    Healthy
-                  </span>
-                </div>
-              </div>
-
               {/* Water Temperature */}
-              <div className="p-4 rounded-2xl bg-white border border-[#BAE6FD] shadow-xs hover:border-[#38BDF8] transition-all col-span-2 sm:col-span-1">
+              <div className="p-4 rounded-2xl bg-white border border-[#BAE6FD] shadow-xs hover:border-[#38BDF8] transition-all">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-[#0284C7] uppercase tracking-wide">Temperature</span>
                   <DemoBadge size="xs" label="Sim" />
@@ -1065,7 +1038,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right 4 Cols: Early Warning Simulation & Hardware Specs */}
+            {/* Right 4 Cols: Early Warning Simulation & Station Specs */}
             <div className="lg:col-span-4 space-y-5">
               {/* Early Warning Engine Demonstration Card */}
               <div className="bg-white rounded-3xl border border-[#BAE6FD] p-6 shadow-md space-y-4">
@@ -1102,7 +1075,7 @@ export default function HomePage() {
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed">
-                      All physical parameters for <strong>{currentStation.name}</strong> are operating within BIS IS 10500:2012 acceptable drinking water standards.
+                      All four simulated parameters for <strong>{currentStation.name}</strong> are operating within BIS IS 10500:2012 acceptable drinking water standards.
                     </p>
                     <div className="pt-2 border-t border-[#A7F3D0]/60 flex items-center justify-between text-[10px]">
                       <span>Continuous Heartbeat: Online</span>
@@ -1114,38 +1087,38 @@ export default function HomePage() {
                 <div className="p-3.5 rounded-xl bg-[#F0FAFF] border border-[#BAE6FD]/70 text-xs text-[#475569] space-y-1.5">
                   <span className="font-bold text-[#1E293B] block">How Threshold Alerts Work:</span>
                   <p className="text-[11px] leading-relaxed">
-                    Readings received via IoT webhooks undergo instant delta checks against Indian Standard limits. Sustained deviations automatically elevate station status and alert municipal officials.
+                    Simulated station readings undergo instant checks against BIS IS 10500 limits. Sustained deviations automatically elevate station status and alert municipal officials.
                   </p>
                 </div>
               </div>
 
-              {/* Ready-Made Hardware Specifications Card */}
+              {/* Virtual Station Specifications Card */}
               <div className="bg-white rounded-3xl border border-[#BAE6FD] p-6 shadow-md space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#BAE6FD]/60">
                   <div className="flex items-center gap-2">
                     <SmartphoneIcon className="w-4 h-4 text-[#0284C7]" />
-                    <h4 className="text-sm font-bold text-[#1E293B]">Sensor Station Architecture</h4>
+                    <h4 className="text-sm font-bold text-[#1E293B]">Virtual Station Architecture</h4>
                   </div>
                   <span className="text-[10px] font-bold text-[#0284C7] bg-[#E0F7FF] px-2 py-0.5 rounded border border-[#BAE6FD]">
-                    Ready-Made
+                    Software-Only
                   </span>
                 </div>
 
                 <div className="space-y-2.5 text-xs">
                   <div className="flex justify-between items-center py-1.5 border-b border-[#BAE6FD]/40">
-                    <span className="text-[#64748B]">SoC Microcontroller:</span>
-                    <span className="font-semibold text-[#1E293B]">ESP32-S3 Dual-Core</span>
+                    <span className="text-[#64748B]">Data Engine:</span>
+                    <span className="font-semibold text-[#1E293B]">Diurnal &amp; Scenario Simulator</span>
                   </div>
                   <div className="flex justify-between items-center py-1.5 border-b border-[#BAE6FD]/40">
-                    <span className="text-[#64748B]">Integrated Probes:</span>
+                    <span className="text-[#64748B]">Monitored Metrics:</span>
                     <span className="font-semibold text-[#1E293B]">pH, Turbidity, TDS, Temp</span>
                   </div>
                   <div className="flex justify-between items-center py-1.5 border-b border-[#BAE6FD]/40">
-                    <span className="text-[#64748B]">Ingestion Pipeline:</span>
-                    <span className="font-semibold text-[#1E293B]">2.4 GHz Wi-Fi / REST Webhook</span>
+                    <span className="text-[#64748B]">Storage &amp; Pipeline:</span>
+                    <span className="font-semibold text-[#1E293B]">MongoDB • Express REST API</span>
                   </div>
                   <div className="flex justify-between items-center py-1.5">
-                    <span className="text-[#64748B]">Sampling Frequency:</span>
+                    <span className="text-[#64748B]">Simulation Interval:</span>
                     <span className="font-semibold text-[#15803D]">Every 30 Seconds</span>
                   </div>
                 </div>
@@ -1154,7 +1127,7 @@ export default function HomePage() {
                   to="/devices"
                   className="w-full py-2.5 px-3 rounded-xl bg-[#F0FAFF] hover:bg-[#E0F7FF] border border-[#BAE6FD] text-[#0284C7] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors block text-center"
                 >
-                  <span>View All Sensor Devices &amp; Topology →</span>
+                  <span>View All Virtual Stations →</span>
                 </Link>
               </div>
             </div>
@@ -1189,12 +1162,12 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E0F7FF] text-[#0284C7] border border-[#BAE6FD]">
-                    Stage 1 • Hardware
+                    Stage 1 • Baselines
                   </span>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-[#1E293B]">Ready-Made Sensor Device</h3>
+                <h3 className="text-sm sm:text-base font-bold text-[#1E293B]">Virtual Monitoring Stations</h3>
                 <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">
-                  Factory-sealed inline probe collar installed in pipeline plumbing, continuously measuring pH, turbidity, TDS, and water temperature.
+                  Four calibrated virtual Indore stations modeling continuous pH, turbidity, TDS, and water temperature profiles.
                 </p>
               </div>
               <div className="mt-3.5 pt-2.5 border-t border-[#BAE6FD]/60 flex items-center justify-between text-[11px] text-[#0284C7] font-semibold">
@@ -1203,24 +1176,24 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Stage 2: Wi-Fi and Blynk Integration */}
+            {/* Stage 2: Simulation Scheduler & Scenarios */}
             <div className="p-4 sm:p-5 bg-white rounded-2xl border border-[#BAE6FD] shadow-xs hover:border-[#38BDF8] hover:shadow-md transition-all flex flex-col justify-between group">
               <div>
                 <div className="w-full aspect-[16/10] rounded-xl overflow-hidden mb-3.5 bg-[#F0FAFF] border border-[#BAE6FD]/70 group-hover:border-[#38BDF8] transition-colors">
-                  <Stage2WifiBlynkVisual className="w-full h-full" />
+                  <Stage2SimulationVisual className="w-full h-full" />
                 </div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E0F7FF] text-[#0284C7] border border-[#BAE6FD]">
-                    Stage 2 • Connectivity
+                    Stage 2 • Simulation
                   </span>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-[#1E293B]">Wi-Fi &amp; Blynk Telemetry</h3>
+                <h3 className="text-sm sm:text-base font-bold text-[#1E293B]">Auto-Scheduler &amp; Scenarios</h3>
                 <p className="text-xs text-[#475569] mt-1.5 leading-relaxed">
-                  ESP32-S3 microcontroller transmits readings over 2.4 GHz Wi-Fi through the configured Blynk IoT cloud and authenticated webhook path.
+                  30-second simulation loop applies smooth diurnal drift and environmental events such as monsoon runoff or industrial effluent.
                 </p>
               </div>
               <div className="mt-3.5 pt-2.5 border-t border-[#BAE6FD]/60 flex items-center justify-between text-[11px] text-[#0284C7] font-semibold">
-                <span>2.4 GHz Wi-Fi • Webhook</span>
+                <span>30s Interval • Scenarios</span>
                 <span className="text-[#94A3B8] text-[10px] font-medium">02 →</span>
               </div>
             </div>
@@ -1285,7 +1258,7 @@ export default function HomePage() {
               FAQ
             </h2>
             <p className="text-sm text-[#475569] mt-3 leading-relaxed">
-              Learn how JalDrishti works, what parameters and reference thresholds are monitored, and what citizens can explore with or without hardware.
+              Learn how JalDrishti simulates virtual water monitoring stations, evaluates BIS IS 10500 reference thresholds, and protects community water distribution.
             </p>
           </div>
 
@@ -1442,7 +1415,7 @@ export default function HomePage() {
                     type="text"
                     value={contactForm.subject}
                     onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
-                    placeholder="e.g. IoT Sensor Calibration Inquiry"
+                    placeholder="e.g. Simulated Station Alert Inquiry"
                     disabled={contactLoading}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#BAE6FD] text-xs focus:outline-none focus:ring-2 focus:ring-[#38BDF8] disabled:opacity-60 bg-[#F0FAFF]/40"
                   />

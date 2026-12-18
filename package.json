@@ -2,7 +2,7 @@
   "name": "jaldrishti",
   "version": "1.0.0",
   "private": true,
-  "description": "JalDrishti — IoT-Based Multi-Parameter Water Quality Monitoring and Early Warning System",
+  "description": "JalDrishti — Software-Simulated Multi-Parameter Water Quality Monitoring and Early Warning Platform",
   "scripts": {
     "test": "node tests/runner.js",
     "start:backend": "npm start --prefix backend",

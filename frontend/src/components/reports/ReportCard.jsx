@@ -183,29 +183,36 @@ export default function ReportCard({
           </div>
 
           {/* Tabular Preview */}
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <div
+            role="region"
+            aria-label={`${title} preview table`}
+            tabIndex={0}
+            className="overflow-x-auto border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
+          >
             <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                 {isReadings ? (
                   <tr>
                     <th scope="col" className="px-3 py-2.5">Timestamp</th>
-                    <th scope="col" className="px-3 py-2.5">Node ID</th>
+                    <th scope="col" className="px-3 py-2.5">Station ID</th>
                     <th scope="col" className="px-3 py-2.5">pH</th>
                     <th scope="col" className="px-3 py-2.5">Turbidity</th>
                     <th scope="col" className="px-3 py-2.5">TDS</th>
                     <th scope="col" className="px-3 py-2.5">Temperature</th>
-                    <th scope="col" className="px-3 py-2.5">Overall Status</th>
+                    <th scope="col" className="px-3 py-2.5">Status</th>
+                    <th scope="col" className="px-3 py-2.5">Data Source</th>
                   </tr>
                 ) : (
                   <tr>
                     <th scope="col" className="px-3 py-2.5">Timestamp</th>
-                    <th scope="col" className="px-3 py-2.5">Node ID</th>
+                    <th scope="col" className="px-3 py-2.5">Station ID</th>
                     <th scope="col" className="px-3 py-2.5">Parameter</th>
                     <th scope="col" className="px-3 py-2.5">Measured Value</th>
                     <th scope="col" className="px-3 py-2.5">Direction</th>
                     <th scope="col" className="px-3 py-2.5">Status</th>
                     <th scope="col" className="px-3 py-2.5">Breach Count</th>
                     <th scope="col" className="px-3 py-2.5">Resolved At</th>
+                    <th scope="col" className="px-3 py-2.5">Source</th>
                   </tr>
                 )}
               </thead>
@@ -243,6 +250,9 @@ export default function ReportCard({
                           <Badge variant={statusVariant} size="sm">
                             {row.overallStatus || 'Safe'}
                           </Badge>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-[11px] font-medium text-sky-700">
+                          {row.isDemo ? 'Simulated Preview' : `Simulated (${row.source || 'Backend'})`}
                         </td>
                       </tr>
                     );
@@ -284,6 +294,9 @@ export default function ReportCard({
                       <td className="px-3 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                         {formatTime(row.resolvedAt)}
                       </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-[11px] font-medium text-sky-700">
+                        {row.isDemo ? 'Simulated Preview' : 'Simulated Engine'}
+                      </td>
                     </tr>
                   );
                 })}
@@ -297,7 +310,7 @@ export default function ReportCard({
               * Tabular queries are strictly bounded to a maximum of 1,000 records to maintain backend stability.
             </span>
             <span>
-              Database source: MongoDB authoritative collections
+              Data source: Software Simulation Engine &amp; MongoDB Collections
             </span>
           </div>
         </div>

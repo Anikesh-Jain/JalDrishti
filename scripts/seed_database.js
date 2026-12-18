@@ -7,74 +7,19 @@ const bcrypt = require(path.resolve(__dirname, '../backend/node_modules/bcryptjs
 dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });
 
 const { SensorNode, Threshold, User, Reading, Alert } = require('../backend/src/models');
+const { DEFAULT_THRESHOLDS, VIRTUAL_STATIONS } = require('../backend/src/config/stations');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/jaldrishti';
 
 /**
- * Provisional seed defaults for water quality thresholds.
- * As established in IMPLEMENTATION_DECISIONS.md (DEC-09), these values
- * represent configurable provisional defaults derived from BIS IS 10500:2012 references.
+ * Provisional seed defaults for water quality thresholds (4 parameters only: pH, turbidity, tds, temperature).
  */
-const PROVISIONAL_DEFAULT_THRESHOLDS = [
-  { parameter: 'pH', minimum: 6.5, maximum: 8.5, unit: 'pH' },
-  { parameter: 'turbidity', minimum: 0.0, maximum: 5.0, unit: 'NTU' },
-  { parameter: 'tds', minimum: 0.0, maximum: 500.0, unit: 'ppm' },
-  { parameter: 'temperature', minimum: 10.0, maximum: 40.0, unit: '°C' }
-];
+const PROVISIONAL_DEFAULT_THRESHOLDS = DEFAULT_THRESHOLDS;
 
 /**
- * Prototype SensorNode metadata matching the 4 Indore monitoring stations
+ * Virtual SensorNode metadata matching the 4 Indore monitoring stations
  */
-const PROTOTYPE_SENSOR_NODES = [
-  {
-    nodeId: 'NODE-01-INDORE-WARD12',
-    name: 'Station 1 — Bilawali Lake Intake (Indore)',
-    location: {
-      latitude: 22.6841,
-      longitude: 75.8672,
-      address: 'Bilawali Lake Water Supply Line, Ward 12, Indore, MP'
-    },
-    deviceKeyHash: 'dev_device_key_hash_ward12',
-    status: 'Online',
-    lastSeen: new Date()
-  },
-  {
-    nodeId: 'NODE-02-PIPLIYAPALA',
-    name: 'Station 2 — Pipliyapala Regional Lake',
-    location: {
-      latitude: 22.6896,
-      longitude: 75.8458,
-      address: 'Pipliyapala Regional Lake Intake, Indore, MP'
-    },
-    deviceKeyHash: 'dev_device_key_hash_pipliyapala',
-    status: 'Online',
-    lastSeen: new Date(Date.now() - 5 * 60000)
-  },
-  {
-    nodeId: 'NODE-03-KHAN-RIVER-DIV',
-    name: 'Station 3 — Khan River Diversion Canal',
-    location: {
-      latitude: 22.7625,
-      longitude: 75.8412,
-      address: 'Sanwer Road Industrial Area Diversion, Indore, MP'
-    },
-    deviceKeyHash: 'dev_device_key_hash_khan_div',
-    status: 'Online',
-    lastSeen: new Date(Date.now() - 2 * 60000)
-  },
-  {
-    nodeId: 'NODE-04-SIRPUR-WETLAND',
-    name: 'Station 4 — Sirpur Ramsar Wetland',
-    location: {
-      latitude: 22.6989,
-      longitude: 75.8184,
-      address: 'Sirpur Bird Sanctuary Reservoir, Dhar Road, Indore, MP'
-    },
-    deviceKeyHash: 'dev_device_key_hash_sirpur',
-    status: 'Online',
-    lastSeen: new Date(Date.now() - 8 * 60000)
-  }
-];
+const PROTOTYPE_SENSOR_NODES = VIRTUAL_STATIONS;
 
 const PROTOTYPE_SENSOR_NODE = PROTOTYPE_SENSOR_NODES[0];
 
@@ -136,7 +81,7 @@ async function seedDatabase(customUri, options = {}) {
   const includeDemo = options.includeDemo || process.argv.includes('--demo');
   const sanitizedUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//***:***@');
   console.log(`[JalDrishti Seeder] Connecting to database at: ${sanitizedUri}`);
-  console.log(`[JalDrishti Seeder] Mode: ${includeDemo ? 'DEMO SEED (includes simulated nodes, users, readings)' : 'PRODUCTION / CLEAN BASELINE (thresholds, hardware node, admin only)'}`);
+  console.log(`[JalDrishti Seeder] Mode: ${includeDemo ? 'DEMO SEED (4 virtual stations, users, sample readings)' : 'CLEAN BASELINE (4 thresholds, 4 virtual stations, admin account — non-destructive)'}`);
 
   if (mongoose.connection.readyState === 0) {
     await mongoose.connect(uri, {
@@ -146,35 +91,35 @@ async function seedDatabase(customUri, options = {}) {
 
   console.log('[JalDrishti Seeder] Database connection established.');
 
-  // 1. Seed Thresholds (Upsert by parameter name)
-  console.log('[JalDrishti Seeder] Seeding configurable threshold records...');
+  // 1. Seed Thresholds (Non-destructive: preserve admin-customized thresholds)
+  console.log('[JalDrishti Seeder] Ensuring 4 parameter threshold records...');
   for (const t of PROVISIONAL_DEFAULT_THRESHOLDS) {
     await Threshold.findOneAndUpdate(
       { parameter: t.parameter },
-      { $set: t },
+      { $setOnInsert: t },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    console.log(`  - Threshold: ${t.parameter} [${t.minimum} - ${t.maximum} ${t.unit}] (Provisional Default)`);
+    console.log(`  - Threshold: ${t.parameter} [${t.minimum} - ${t.maximum} ${t.unit}]`);
   }
 
-  // 2. Seed SensorNode(s)
-  const nodesToSeed = includeDemo ? PROTOTYPE_SENSOR_NODES : [PROTOTYPE_SENSOR_NODE];
-  console.log(`[JalDrishti Seeder] Seeding sensor node(s) (${nodesToSeed.length} node(s))...`);
+  // 2. Seed all 4 Virtual Monitoring Stations (Non-destructive: preserve existing station settings)
+  const nodesToSeed = PROTOTYPE_SENSOR_NODES;
+  console.log(`[JalDrishti Seeder] Ensuring ${nodesToSeed.length} virtual monitoring station(s)...`);
   for (const node of nodesToSeed) {
     await SensorNode.findOneAndUpdate(
       { nodeId: node.nodeId },
-      { $set: node },
+      { $setOnInsert: node },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    console.log(`  - Node: ${node.nodeId} (${node.name})`);
+    console.log(`  - Station: ${node.nodeId} (${node.name})`);
   }
 
-  // 3. Seed Users with secure bcrypt password hashing
+  // 3. Seed Users with secure bcrypt password hashing (Non-destructive: preserve existing users/passwords)
   const usersToSeed = includeDemo ? INITIAL_USERS : [INITIAL_ADMIN_USER];
-  console.log(`[JalDrishti Seeder] Seeding user(s) (${usersToSeed.length} user(s))...`);
+  console.log(`[JalDrishti Seeder] Ensuring ${usersToSeed.length} user account(s)...`);
   for (const userDef of usersToSeed) {
     const passwordHash = await bcrypt.hash(userDef.password, 10);
-    const updateDoc = {
+    const insertDoc = {
       name: userDef.name,
       email: userDef.email,
       role: userDef.role,
@@ -182,12 +127,12 @@ async function seedDatabase(customUri, options = {}) {
       organization: userDef.organization,
       status: userDef.status,
       passwordHash,
-      lastLogin: new Date(Date.now() - Math.floor(Math.random() * 86400000 * 3))
+      lastLogin: null
     };
 
     await User.findOneAndUpdate(
       { email: userDef.email },
-      { $set: updateDoc },
+      { $setOnInsert: insertDoc },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     console.log(`  - User: ${userDef.email} (Role: ${userDef.role}, Status: ${userDef.status})`);
@@ -215,8 +160,9 @@ async function seedDatabase(customUri, options = {}) {
           tds,
           temperature,
           overallStatus: 'Safe',
-          timestamp: pointTime,
-          createdAt: pointTime
+          source: 'seed',
+          scenario: 'normal',
+          timestamp: pointTime
         });
       }
 
@@ -227,9 +173,10 @@ async function seedDatabase(customUri, options = {}) {
         turbidity: 5.65,
         tds: 485,
         temperature: 26.2,
-        overallStatus: 'Caution',
-        timestamp: breachTime,
-        createdAt: breachTime
+        overallStatus: 'Unsafe',
+        source: 'seed',
+        scenario: 'monsoon_runoff',
+        timestamp: breachTime
       });
 
       const inserted = await Reading.insertMany(readings);
@@ -239,7 +186,7 @@ async function seedDatabase(customUri, options = {}) {
       await Alert.findOneAndUpdate(
         { nodeId: 'NODE-03-KHAN-RIVER-DIV', parameter: 'turbidity', status: 'Active' },
         {
-          $set: {
+          $setOnInsert: {
             nodeId: 'NODE-03-KHAN-RIVER-DIV',
             readingId: breachReading._id,
             parameter: 'turbidity',
@@ -248,14 +195,14 @@ async function seedDatabase(customUri, options = {}) {
             thresholdMin: 0.0,
             thresholdMax: 5.0,
             direction: 'HIGH',
-            severity: 'Critical',
+            severity: 'High',
             status: 'Active',
             breachCount: 3,
             lastBreachedAt: breachTime,
             timestamp: breachTime
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, new: true, setDefaultsOnInsert: true }
       );
       console.log('  - Seeded prototype active alert for NODE-03-KHAN-RIVER-DIV.');
     }

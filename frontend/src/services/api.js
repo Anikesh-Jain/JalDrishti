@@ -159,7 +159,6 @@ export const api = {
     google: (credential) => request('/auth/google', { method: 'POST', body: { credential } }),
     getMe: (token) => request('/auth/me', { method: 'GET', token }),
     updateProfile: (data) => request('/auth/profile', { method: 'PUT', body: data }),
-    updateOnboarding: (status) => request('/auth/onboarding', { method: 'PUT', body: { status } }),
     forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
     resetPassword: (data) => request('/auth/reset-password', { method: 'POST', body: data })
   },
@@ -213,8 +212,14 @@ export const api = {
 
   // Canonical Citizen Overview Endpoints (Read-only data aggregation)
   citizen: {
-    getLatestReading: () => request('/sensor/readings/latest'),
-    getActiveAlerts: () => request('/alerts/active'),
+    getLatestReading: (nodeId) => request(`/sensor/readings/latest${nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : ''}`),
+    getActiveAlerts: (params = {}) => {
+      const query = new URLSearchParams();
+      if (params.nodeId) query.set('nodeId', params.nodeId);
+      if (params.parameter) query.set('parameter', params.parameter);
+      const qs = query.toString();
+      return request(`/alerts/active${qs ? `?${qs}` : ''}`);
+    },
     getHistoricalReadings: (params = {}) => {
       const query = new URLSearchParams();
       if (params.from) query.set('from', params.from);
@@ -259,20 +264,20 @@ export const api = {
     acknowledge: (id) => request(`/alerts/${encodeURIComponent(id)}/ack`, { method: 'PATCH' })
   },
 
-  // Canonical Phase 19 Sensor Nodes Endpoints
+  // Canonical Virtual Station Endpoints
   nodes: {
-    getAll: () => request('/sensor/nodes'),
-    getLatestReading: () => request('/sensor/readings/latest'),
+    getAll: (params = {}) => request(`/sensor/nodes${params.includeLatest ? '?includeLatest=true' : ''}`),
+    getLatestReading: (nodeId) => request(`/sensor/readings/latest${nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : ''}`),
     create: (data) => request('/sensor/nodes', { method: 'POST', body: data }),
     update: (nodeId, data) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'PATCH', body: data }),
     delete: (nodeId) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'DELETE' })
   },
 
-  // Sensor telemetry namespace alias
+  // Sensor / virtual telemetry namespace alias
   sensor: {
-    getNodes: () => request('/sensor/nodes'),
-    getAll: () => request('/sensor/nodes'),
-    getLatestReading: () => request('/sensor/readings/latest'),
+    getNodes: (params = {}) => request(`/sensor/nodes${params.includeLatest ? '?includeLatest=true' : ''}`),
+    getAll: (params = {}) => request(`/sensor/nodes${params.includeLatest ? '?includeLatest=true' : ''}`),
+    getLatestReading: (nodeId) => request(`/sensor/readings/latest${nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : ''}`),
     createNode: (data) => request('/sensor/nodes', { method: 'POST', body: data }),
     updateNode: (nodeId, data) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'PATCH', body: data }),
     deleteNode: (nodeId) => request(`/sensor/nodes/${encodeURIComponent(nodeId)}`, { method: 'DELETE' }),
@@ -381,29 +386,17 @@ export const api = {
     })
   },
 
-  // Citizen Ready-Made Hardware Management & Onboarding
-  hardware: {
-    getMyDevice: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/hardware/my-device${qs ? `?${qs}` : ''}`);
-    },
-    claim: (data) => request('/hardware/claim', { method: 'POST', body: data }),
-    unpair: () => request('/hardware/unpair', { method: 'POST' }),
-    provisionWifi: (data) => request('/hardware/wifi-provision', { method: 'POST', body: data }),
-    getBlynkStatus: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/hardware/blynk-status${qs ? `?${qs}` : ''}`);
-    },
-    getDiagnostics: (params = {}) => {
-      const query = new URLSearchParams();
-      if (params.nodeId) query.set('nodeId', params.nodeId);
-      const qs = query.toString();
-      return request(`/hardware/diagnostics${qs ? `?${qs}` : ''}`);
-    }
+  // Software-Only Water-Quality Simulation Endpoints (Admin-only)
+  simulation: {
+    getStatus: () => request('/simulation/status'),
+    getStations: () => request('/simulation/stations'),
+    getScenarios: () => request('/simulation/scenarios'),
+    setScenario: (nodeId, scenario, triggerTick = true) =>
+      request(`/simulation/stations/${encodeURIComponent(nodeId)}/scenario`, {
+        method: 'POST',
+        body: { scenario, triggerTick }
+      }),
+    triggerTick: () => request('/simulation/tick', { method: 'POST' })
   }
 };
 

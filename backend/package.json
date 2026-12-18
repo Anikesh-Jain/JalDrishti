@@ -1,7 +1,7 @@
 {
   "name": "jaldrishti-backend",
   "version": "1.0.0",
-  "description": "JalDrishti Backend API - IoT Water Quality Monitoring",
+  "description": "JalDrishti Backend API - Software-Simulated Water Quality Monitoring",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

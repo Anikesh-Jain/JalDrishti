@@ -3,6 +3,9 @@ const { MongoMemoryServer } = require('../backend/node_modules/mongodb-memory-se
 async function startLocalDatabase() {
   try {
     const mongod = await MongoMemoryServer.create({
+      binary: {
+        version: process.env.MONGOMS_VERSION || '8.2.6'
+      },
       instance: {
         port: 27017,
         dbName: 'jaldrishti'

@@ -1,202 +1,151 @@
 /**
- * JalDrishti: Suite 3 - Sensor Ingestion Tests
+ * JalDrishti: Suite 3 - Telemetry Schema, Virtual Station Reads & Hardware Endpoint Removal Tests
  */
 
-const { TestContext, models, bcrypt } = require('./testContext');
+const { TestContext, models, bcrypt, generateToken } = require('./testContext');
+const simulationService = require('../backend/src/services/simulationService');
 
 async function runSensorSuite() {
-  const ctx = new TestContext('Sensor Ingestion');
+  const ctx = new TestContext('Telemetry & Hardware Removal');
   await ctx.setup();
 
   const suffix = `sens_${Date.now()}`;
-  const rawKey = `key_${suffix}`;
-  let activeNode, inactiveNode;
-  const createdReadingIds = [];
+  let activeNode, citizenUser, citizenToken;
 
   try {
-    console.log('\n[SUITE 3: SENSOR INGESTION]');
+    console.log('\n[SUITE 3: TELEMETRY VALIDATION & HARDWARE ENDPOINT REMOVAL]');
 
-    const keyHash = await bcrypt.hash(rawKey, 10);
+    const passHash = await bcrypt.hash('Password123!', 10);
+    citizenUser = await models.User.create({
+      name: 'Telemetry Citizen',
+      email: `telemetry_${suffix}@example.com`,
+      passwordHash: passHash,
+      role: 'Citizen'
+    });
+    citizenToken = generateToken({ userId: citizenUser._id.toString(), role: citizenUser.role });
+
     activeNode = await models.SensorNode.create({
       nodeId: `NODE_ACT_${suffix}`,
-      name: 'Active Test Node',
+      name: 'Active Virtual Station',
+      stationType: 'Lake Intake',
+      isVirtual: true,
       location: { latitude: 22.7196, longitude: 75.8577, address: 'Indore Lab' },
-      deviceKeyHash: keyHash,
       status: 'Online'
     });
 
-    inactiveNode = await models.SensorNode.create({
-      nodeId: `NODE_INA_${suffix}`,
-      name: 'Inactive Test Node',
-      location: { latitude: 22.7196, longitude: 75.8577, address: 'Offline Lab' },
-      deviceKeyHash: keyHash,
-      status: 'Offline'
-    });
-
-    // 3.1 Valid reading ingested with HTTP 201
-    const validRes = await ctx.makeRequest({
+    // 3.1-3.5 Legacy hardware & device-key ingestion routes must return 404
+    const legacyPostReadings = await ctx.makeRequest({
       path: '/api/sensor/readings',
       method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, {
-      nodeId: activeNode.nodeId,
-      pH: 7.25,
-      turbidity: 1.8,
-      tds: 210,
-      temperature: 24.5
-    });
-    ctx.assert(
-      validRes.statusCode === 201 && validRes.body?.success === true,
-      '3.1 Valid sensor telemetry payload accepted with HTTP 201'
-    );
-    if (validRes.body?.data?.reading?._id) {
-      createdReadingIds.push(validRes.body.data.reading._id);
-    }
+      headers: { 'x-device-key': 'legacy_key' }
+    }, { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 1.5, tds: 220, temperature: 24 });
+    ctx.assert(legacyPostReadings.statusCode === 404, '3.1 Legacy POST /api/sensor/readings removed (HTTP 404)');
 
-    // 3.2 Reading persisted in MongoDB
-    const persisted = await models.Reading.findOne({ nodeId: activeNode.nodeId });
-    ctx.assert(
-      persisted && persisted.pH === 7.25 && persisted.turbidity === 1.8,
-      '3.2 Telemetry reading strictly persisted in MongoDB Reading collection'
-    );
-
-    // 3.3 SensorNode lastSeen timestamp updated
-    const updatedNode = await models.SensorNode.findById(activeNode._id);
-    ctx.assert(
-      updatedNode && updatedNode.lastSeen !== null,
-      '3.3 SensorNode lastSeen timestamp updated upon ingestion'
-    );
-
-    // 3.4 Missing nodeId rejected with HTTP 400
-    const missingNodeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { pH: 7.2, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(missingNodeRes.statusCode === 400, '3.4 Missing nodeId rejected with HTTP 400');
-
-    // 3.5 Missing pH rejected with HTTP 400
-    const missingPhRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(missingPhRes.statusCode === 400, '3.5 Missing pH rejected with HTTP 400');
-
-    // 3.6 Missing turbidity rejected with HTTP 400
-    const missingTurbRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.2, tds: 200, temperature: 25.0 });
-    ctx.assert(missingTurbRes.statusCode === 400, '3.6 Missing turbidity rejected with HTTP 400');
-
-    // 3.7 Missing TDS rejected with HTTP 400
-    const missingTdsRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2.0, temperature: 25.0 });
-    ctx.assert(missingTdsRes.statusCode === 400, '3.7 Missing TDS rejected with HTTP 400');
-
-    // 3.8 Missing temperature rejected with HTTP 400
-    const missingTempRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2.0, tds: 200 });
-    ctx.assert(missingTempRes.statusCode === 400, '3.8 Missing temperature rejected with HTTP 400');
-
-    // 3.9 Non-numeric types rejected with HTTP 400
-    const badTypeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 'seven-point-two', turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(badTypeRes.statusCode === 400, '3.9 Non-numeric string pH rejected with HTTP 400');
-
-    // 3.10 Impossible pH (> 14) rejected with HTTP 400
-    const highPhRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 14.5, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(highPhRes.statusCode === 400, '3.10 Physically impossible pH (14.5 > 14) rejected with HTTP 400');
-
-    // 3.11 Negative turbidity rejected with HTTP 400
-    const negTurbRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: -1.0, tds: 200, temperature: 25.0 });
-    ctx.assert(negTurbRes.statusCode === 400, '3.11 Negative turbidity rejected with HTTP 400');
-
-    // 3.12 Negative TDS rejected with HTTP 400
-    const negTdsRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: 2.0, tds: -50, temperature: 25.0 });
-    ctx.assert(negTdsRes.statusCode === 400, '3.12 Negative TDS rejected with HTTP 400');
-
-    // 3.13 Invalid temperature (> 80°C) rejected with HTTP 400
-    const highTempRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: 2.0, tds: 200, temperature: 95.0 });
-    ctx.assert(highTempRes.statusCode === 400, '3.13 Out-of-bounds temperature (95°C > 80°C) rejected with HTTP 400');
-
-    // 3.14 Invalid timestamp string rejected with HTTP 400
-    const badTimeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: 2.0, tds: 200, temperature: 25.0, timestamp: 'invalid-date-string' });
-    ctx.assert(badTimeRes.statusCode === 400, '3.14 Malformed timestamp string rejected with HTTP 400');
-
-    // 3.15 Missing device key header rejected with HTTP 401
-    const noKeyRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
+    const legacyPostSingular = await ctx.makeRequest({
+      path: '/api/sensor/reading',
       method: 'POST'
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(noKeyRes.statusCode === 401, '3.15 Missing x-device-key header rejected with HTTP 401');
+    }, { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 1.5, tds: 220, temperature: 24 });
+    ctx.assert(legacyPostSingular.statusCode === 404, '3.2 Legacy POST /api/sensor/reading removed (HTTP 404)');
 
-    // 3.16 Invalid device key header rejected with HTTP 401
-    const badKeyRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': 'incorrect_wrong_device_key' }
-    }, { nodeId: activeNode.nodeId, pH: 7.0, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(badKeyRes.statusCode === 401, '3.16 Invalid x-device-key header rejected with HTTP 401');
+    const legacyHardwareMyDevice = await ctx.makeRequest({
+      path: '/api/hardware/my-device',
+      headers: { Authorization: `Bearer ${citizenToken}` }
+    });
+    ctx.assert(legacyHardwareMyDevice.statusCode === 404, '3.3 Legacy GET /api/hardware/my-device removed (HTTP 404)');
 
-    // 3.17 Unknown node ID rejected with HTTP 404
-    const unknownNodeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: 'NODE_DOES_NOT_EXIST', pH: 7.0, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(unknownNodeRes.statusCode === 404, '3.17 Unknown nodeId rejected with HTTP 404');
+    const legacyBlynkWebhook = await ctx.makeRequest({
+      path: '/api/hardware/blynk-webhook',
+      method: 'POST'
+    }, { nodeId: activeNode.nodeId, pH: 7.2 });
+    ctx.assert(legacyBlynkWebhook.statusCode === 404, '3.4 Legacy POST /api/hardware/blynk-webhook removed (HTTP 404)');
 
-    // 3.18 Inactive node rejected with HTTP 403
-    const inactiveNodeRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: inactiveNode.nodeId, pH: 7.0, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(inactiveNodeRes.statusCode === 403, '3.18 Inactive sensor node rejected with HTTP 403');
+    const legacyOnboardingPut = await ctx.makeRequest({
+      path: '/api/auth/onboarding',
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${citizenToken}` }
+    }, { status: 'yes' });
+    ctx.assert(legacyOnboardingPut.statusCode === 404, '3.5 Legacy PUT /api/auth/onboarding removed (HTTP 404)');
 
-    // 3.19 NoSQL operator in payload rejected
-    const noSqlPayloadRes = await ctx.makeRequest({
-      path: '/api/sensor/readings',
-      method: 'POST',
-      headers: { 'x-device-key': rawKey }
-    }, { nodeId: activeNode.nodeId, pH: { $gt: 5 }, turbidity: 2.0, tds: 200, temperature: 25.0 });
-    ctx.assert(noSqlPayloadRes.statusCode === 400, '3.19 MongoDB operator object in pH field rejected with HTTP 400');
+    // 3.6 Simulated reading persistence & pipeline evaluation succeeds after hardware removal
+    const simOutcome = await simulationService.generateAndPersistReading(activeNode.toObject());
+    ctx.assert(
+      simOutcome && simOutcome.reading && simOutcome.reading.source === 'simulated',
+      '3.6 Simulation engine persists source="simulated" reading after hardware endpoint removal'
+    );
+
+    // 3.7 Reading model enforces 4 parameters and physical boundaries
+    const expectValidationError = async (payload, label) => {
+      let failed = false;
+      try {
+        const doc = new models.Reading(payload);
+        await doc.validate();
+      } catch (_) {
+        failed = true;
+      }
+      ctx.assert(failed, label);
+    };
+
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, turbidity: 2, tds: 200, temperature: 25 },
+      '3.7 Missing pH rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, tds: 200, temperature: 25 },
+      '3.8 Missing turbidity rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2, temperature: 25 },
+      '3.9 Missing TDS rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2, tds: 200 },
+      '3.10 Missing temperature rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 14.5, turbidity: 2, tds: 200, temperature: 25 },
+      '3.11 Physically impossible pH (> 14) rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, turbidity: -1, tds: 200, temperature: 25 },
+      '3.12 Negative turbidity rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2, tds: -10, temperature: 25 },
+      '3.13 Negative TDS rejected by Reading schema validation'
+    );
+    await expectValidationError(
+      { nodeId: activeNode.nodeId, pH: 7.2, turbidity: 2, tds: 200, temperature: 95 },
+      '3.14 Out-of-bounds temperature (> 80°C) rejected by Reading schema validation'
+    );
+
+    // 3.15 Reading schema strictly omits dissolvedOxygen
+    ctx.assert(
+      models.Reading.schema.path('dissolvedOxygen') === undefined,
+      '3.15 Reading schema strictly excludes dissolvedOxygen parameter'
+    );
+
+    // 3.16 Authenticated latest and history endpoints serve virtual station data
+    const latestRes = await ctx.makeRequest({
+      path: `/api/sensor/readings/latest?nodeId=${activeNode.nodeId}`,
+      headers: { Authorization: `Bearer ${citizenToken}` }
+    });
+    const historyRes = await ctx.makeRequest({
+      path: `/api/sensor/readings/history?nodeId=${activeNode.nodeId}`,
+      headers: { Authorization: `Bearer ${citizenToken}` }
+    });
+    ctx.assert(
+      latestRes.statusCode === 200 &&
+      latestRes.body?.data?.nodeId === activeNode.nodeId &&
+      latestRes.body?.data?.parameters?.dissolvedOxygen === undefined &&
+      historyRes.statusCode === 200 &&
+      Array.isArray(historyRes.body?.data) &&
+      historyRes.body.data.length >= 1,
+      '3.16 Authenticated /readings/latest and /readings/history return 4-parameter simulated telemetry'
+    );
 
   } finally {
+    if (citizenUser) await models.User.deleteOne({ _id: citizenUser._id });
     if (activeNode) await models.SensorNode.deleteOne({ _id: activeNode._id });
-    if (inactiveNode) await models.SensorNode.deleteOne({ _id: inactiveNode._id });
     await models.Reading.deleteMany({ nodeId: { $regex: suffix } });
     await ctx.teardown();
   }

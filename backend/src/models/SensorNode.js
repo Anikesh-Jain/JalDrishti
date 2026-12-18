@@ -33,9 +33,17 @@ const sensorNodeSchema = new mongoose.Schema(
         default: ''
       }
     },
-    deviceKeyHash: {
+    stationType: {
       type: String,
-      required: [true, 'Device key hash is required']
+      enum: {
+        values: ['Lake Intake', 'River Canal', 'Wetland Reservoir', 'Distribution Point', 'Virtual Station'],
+        message: '{VALUE} is not a valid station type'
+      },
+      default: 'Virtual Station'
+    },
+    isVirtual: {
+      type: Boolean,
+      default: true
     },
     status: {
       type: String,
@@ -50,51 +58,44 @@ const sensorNodeSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
-    ownerId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null
-    },
-    claimCodeHash: {
-      type: String,
-      default: null
-    },
-    blynkIntegration: {
-      configured: {
-        type: Boolean,
-        default: false
+    simulationProfile: {
+      basePh: {
+        type: Number,
+        default: 7.3,
+        min: 0,
+        max: 14
       },
-      templateId: {
+      baseTurbidity: {
+        type: Number,
+        default: 1.8,
+        min: 0
+      },
+      baseTds: {
+        type: Number,
+        default: 250,
+        min: 0
+      },
+      baseTemperature: {
+        type: Number,
+        default: 24.0,
+        min: -10,
+        max: 80
+      },
+      activeScenario: {
         type: String,
-        default: null
+        enum: {
+          values: ['normal', 'monsoon_runoff', 'industrial_effluent', 'thermal_spike', 'algae_bloom', 'maintenance'],
+          message: '{VALUE} is not a valid simulation scenario'
+        },
+        default: 'normal'
       },
-      deviceName: {
-        type: String,
-        default: null
-      },
-      lastSyncAt: {
+      scenarioStartedAt: {
         type: Date,
         default: null
       },
-      syncStatus: {
-        type: String,
-        enum: ['connected', 'offline', 'disabled'],
-        default: 'disabled'
-      }
-    },
-    wifiProvisioning: {
-      ssid: {
-        type: String,
-        default: null
-      },
-      configuredAt: {
+      lastSimulatedAt: {
         type: Date,
         default: null
-      },
-      status: {
-        type: String,
-        enum: ['unprovisioned', 'provisioned', 'failed'],
-        default: 'unprovisioned'
       }
     }
   },

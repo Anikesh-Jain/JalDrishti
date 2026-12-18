@@ -6,7 +6,6 @@ import {
   downloadCsvFile,
   getReportFilename
 } from '../utils/csvExport';
-import { getDemoHistoricalReadings, DEMO_ALERTS } from '../utils/demoData';
 
 /**
  * JalDrishti Phase 21: useReports Custom Hook
@@ -95,26 +94,16 @@ export default function useReports() {
       const response = await api.reports.getReadings(queryParams);
       if (!isMountedRef.current) return;
 
-      if (response && response.success && Array.isArray(response.data) && response.data.length > 0) {
+      if (response && response.success && Array.isArray(response.data)) {
         setReadingsData(response.data);
       } else {
-        // Fall back to calibrated demo historical readings
-        const demoReadings = getDemoHistoricalReadings({
-          nodeId: filters.nodeId !== 'all' ? filters.nodeId : undefined,
-          timeRange: filters.range,
-          limit: filters.limit || 100
-        });
-        setReadingsData(demoReadings);
+        setReadingsData([]);
+        setReadingsError('Unexpected response while retrieving simulated readings.');
       }
     } catch (err) {
       if (!isMountedRef.current) return;
-      // Fall back to calibrated demo historical readings on error
-      const demoReadings = getDemoHistoricalReadings({
-        nodeId: filters.nodeId !== 'all' ? filters.nodeId : undefined,
-        timeRange: filters.range,
-        limit: filters.limit || 100
-      });
-      setReadingsData(demoReadings);
+      setReadingsData([]);
+      setReadingsError(err?.message || 'Unable to load simulated readings report from the backend.');
     } finally {
       if (isMountedRef.current) {
         setReadingsLoading(false);
@@ -156,29 +145,16 @@ export default function useReports() {
       const response = await api.reports.getAlerts(queryParams);
       if (!isMountedRef.current) return;
 
-      if (response && response.success && Array.isArray(response.data) && response.data.length > 0) {
+      if (response && response.success && Array.isArray(response.data)) {
         setAlertsData(response.data);
       } else {
-        // Fall back to calibrated demo alerts filtered by criteria
-        const filtered = DEMO_ALERTS.filter((a) => {
-          if (filters.nodeId && filters.nodeId !== 'all' && a.nodeId !== filters.nodeId) return false;
-          if (filters.parameter && filters.parameter !== 'all' && a.parameter?.toLowerCase() !== filters.parameter.toLowerCase()) return false;
-          if (filters.status && filters.status !== 'all' && a.status !== filters.status) return false;
-          if (filters.direction && filters.direction !== 'all' && a.direction !== filters.direction) return false;
-          return true;
-        });
-        setAlertsData(filtered);
+        setAlertsData([]);
+        setAlertsError('Unexpected response while retrieving alert history.');
       }
     } catch (err) {
       if (!isMountedRef.current) return;
-      const filtered = DEMO_ALERTS.filter((a) => {
-        if (filters.nodeId && filters.nodeId !== 'all' && a.nodeId !== filters.nodeId) return false;
-        if (filters.parameter && filters.parameter !== 'all' && a.parameter?.toLowerCase() !== filters.parameter.toLowerCase()) return false;
-        if (filters.status && filters.status !== 'all' && a.status !== filters.status) return false;
-        if (filters.direction && filters.direction !== 'all' && a.direction !== filters.direction) return false;
-        return true;
-      });
-      setAlertsData(filtered);
+      setAlertsData([]);
+      setAlertsError(err?.message || 'Unable to load alert history report from the backend.');
     } finally {
       if (isMountedRef.current) {
         setAlertsLoading(false);

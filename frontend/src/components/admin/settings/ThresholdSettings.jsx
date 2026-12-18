@@ -89,7 +89,7 @@ export default function ThresholdSettings({
         <p>
           <strong>Threshold Engine Integration:</strong> Saving modified threshold values immediately
           updates the active in-memory threshold engine and persists the limits to MongoDB.
-          Subsequent IoT sensor readings will evaluate against these updated bounds in real time.
+          Subsequent simulated readings will evaluate against these updated bounds in real time.
         </p>
       </div>
     </div>

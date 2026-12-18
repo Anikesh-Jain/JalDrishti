@@ -25,16 +25,16 @@ import {
   MailIcon
 } from '../../components/common/Icons';
 import ContactInquiryManagement from '../../components/admin/ContactInquiryManagement';
+import SimulationControlPanel from '../../components/admin/SimulationControlPanel';
 
 /**
- * JalDrishti Administrator Dashboard (REM-08 / DEC-22)
+ * JalDrishti Administrator Dashboard
  *
  * Dedicated overview for verified Administrators:
- * - Aggregates system KPI cards (Active Alerts, System Health, Node Health, SMS Config)
- * - Quick administrative threshold summary
+ * - Aggregates system KPI cards (Active Alerts, System Health, Virtual Stations, SMS Config)
+ * - Software simulation scheduler and environmental scenario management
  * - Active alerts list with fast 1-click Acknowledgment
  * - Links to User Management, Settings, and Reports
- * - Calibrated demo fallback when hardware nodes are offline
  */
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -49,6 +49,7 @@ export default function AdminDashboardPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionMessage, setActionMessage] = useState(null);
   const [ackingId, setAckingId] = useState(null);
   const [isDemo, setIsDemo] = useState(true);
 
@@ -66,17 +67,6 @@ export default function AdminDashboardPage() {
         api.users.getAll().catch(() => ({ count: null, data: [] }))
       ]);
 
-      const realNodes = nodesRes?.data && Array.isArray(nodesRes.data) && nodesRes.data.length > 0
-        ? nodesRes.data
-        : DEMO_STATIONS;
-
-      const realAlerts = alertsRes?.data && Array.isArray(alertsRes.data) && alertsRes.data.length > 0
-        ? alertsRes.data
-        : DEMO_ALERTS.filter((a) => a.status === 'Active');
-
-      const usingDemo = !nodesRes?.data?.length || !alertsRes?.data?.length;
-      setIsDemo(usingDemo);
-
       const resolvedUsersCount =
         typeof usersRes?.count === 'number'
           ? usersRes.count
@@ -84,22 +74,36 @@ export default function AdminDashboardPage() {
             ? usersRes.data.length
             : null;
 
-      setData({
-        health: health || DEMO_ADMIN_HEALTH,
-        activeAlerts: realAlerts,
-        thresholds: threshRes?.data || [],
-        nodes: realNodes,
-        notificationsConfig: notifRes?.data || notifRes || { provider: 'Mock Gateway', smsEnabled: true },
-        inquiries: inquiriesRes?.inquiries || [],
-        usersCount: resolvedUsersCount
-      });
+      if (nodesRes?.data && Array.isArray(nodesRes.data) && nodesRes.data.length > 0) {
+        setIsDemo(false);
+        setData({
+          health: health || DEMO_ADMIN_HEALTH,
+          activeAlerts: Array.isArray(alertsRes?.data) ? alertsRes.data : [],
+          thresholds: threshRes?.data || [],
+          nodes: nodesRes.data,
+          notificationsConfig: notifRes?.data || notifRes || { provider: 'mock', smsEnabled: true },
+          inquiries: inquiriesRes?.inquiries || [],
+          usersCount: resolvedUsersCount
+        });
+      } else {
+        setIsDemo(true);
+        setData({
+          health: health || DEMO_ADMIN_HEALTH,
+          activeAlerts: DEMO_ALERTS.filter((a) => a.status === 'Active'),
+          thresholds: threshRes?.data || [],
+          nodes: DEMO_STATIONS,
+          notificationsConfig: notifRes?.data || notifRes || { provider: 'mock', smsEnabled: true },
+          inquiries: inquiriesRes?.inquiries || [],
+          usersCount: resolvedUsersCount
+        });
+      }
     } catch (err) {
       setData({
         health: DEMO_ADMIN_HEALTH,
         activeAlerts: DEMO_ALERTS.filter((a) => a.status === 'Active'),
         thresholds: [],
         nodes: DEMO_STATIONS,
-        notificationsConfig: { provider: 'Mock Gateway', smsEnabled: true },
+        notificationsConfig: { provider: 'mock', smsEnabled: true },
         inquiries: [],
         usersCount: null
       });
@@ -114,22 +118,32 @@ export default function AdminDashboardPage() {
   }, []);
 
   const handleAcknowledge = async (alertId) => {
+    setError(null);
+    setActionMessage(null);
     try {
       setAckingId(alertId);
       await api.alerts.acknowledge(alertId);
+      setActionMessage('Alert acknowledged and archived on the server.');
       await loadAdminTelemetry();
-    } catch {
-      // Local demo fallback: acknowledge alert in state
-      setData((prev) => ({
-        ...prev,
-        activeAlerts: prev.activeAlerts.filter((a) => a._id !== alertId && a.id !== alertId)
-      }));
+    } catch (err) {
+      if (isDemo) {
+        // Offline preview only: update local sample state when backend stations are unreachable
+        setData((prev) => ({
+          ...prev,
+          activeAlerts: prev.activeAlerts.filter((a) => a._id !== alertId && a.id !== alertId)
+        }));
+        setActionMessage('Alert acknowledged in offline preview mode (not persisted to MongoDB).');
+      } else {
+        setError(err?.message || 'Failed to acknowledge alert on the server. Please verify Admin permissions and try again.');
+      }
     } finally {
       setAckingId(null);
     }
   };
 
   const isHealthy = data.health?.database === 'connected' || data.health?.status === 'ok';
+  const smsProvider = (data.notificationsConfig?.provider || 'mock').toLowerCase();
+  const isMockSms = smsProvider === 'mock';
 
   return (
     <AdminLayout>
@@ -171,6 +185,27 @@ export default function AdminDashboardPage() {
 
         {error && <ErrorState message={error} onRetry={loadAdminTelemetry} />}
 
+        {actionMessage && !error && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium"
+          >
+            <span className="flex items-center gap-2">
+              <CheckCircleIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+              {actionMessage}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActionMessage(null)}
+              className="text-emerald-700 hover:text-emerald-900 font-semibold"
+              aria-label="Dismiss notification"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* 4 Administrative KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-card">
@@ -207,7 +242,7 @@ export default function AdminDashboardPage() {
 
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-card">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">Monitoring Stations</span>
+              <span className="text-xs font-medium text-slate-500">Virtual Stations</span>
               <MapPinIcon className="w-5 h-5 text-cyan-600" />
             </div>
             <div className="mt-3">
@@ -215,26 +250,35 @@ export default function AdminDashboardPage() {
                 {data.nodes.length}
               </span>
               <p className="text-[11px] font-medium text-slate-500 mt-1">
-                {data.nodes.length === 1 ? '1 active sensor node connected' : `${data.nodes.length} active sensor nodes connected`}
+                {data.nodes.length === 1 ? '1 active virtual station' : `${data.nodes.length} active virtual stations`}
               </p>
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-card">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">SMS Notification Service</span>
+              <span className="text-xs font-medium text-slate-500">Alert Notification Log</span>
               <SmartphoneIcon className="w-5 h-5 text-indigo-500" />
             </div>
             <div className="mt-3">
-              <span className="text-3xl font-semibold text-slate-900">
-                {data.notificationsConfig?.smsEnabled !== false ? 'Active' : 'Muted'}
+              <span className="text-2xl font-semibold text-slate-900">
+                {data.notificationsConfig?.smsEnabled === false
+                  ? 'Muted'
+                  : isMockSms
+                  ? 'Logged Only'
+                  : 'SMS Active'}
               </span>
               <p className="text-[11px] font-medium text-slate-500 mt-1">
-                Provider: {data.notificationsConfig?.provider || 'Mock Gateway'}
+                {isMockSms
+                  ? 'Mock mode: recorded in DB audit log (no carrier SMS sent)'
+                  : `Provider: ${data.notificationsConfig?.provider}`}
               </p>
             </div>
           </div>
         </div>
+
+        {/* Software Simulation Engine & Scenario Controls (Admin-Only) */}
+        <SimulationControlPanel onSimulationUpdated={loadAdminTelemetry} />
 
         {/* Active Alerts Management with 1-Click Acknowledge */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-card">
@@ -300,7 +344,7 @@ export default function AdminDashboardPage() {
 
         {/* Quick Administrative Nav Shortcuts */}
         <div>
-          <h3 className="text-sm font-bold text-slate-900 mb-3 uppercase tracking-wider text-xs">
+          <h3 className="text-xs font-bold text-slate-700 mb-3 uppercase tracking-wider">
             Administrative Management Operations
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -326,8 +370,8 @@ export default function AdminDashboardPage() {
               className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-cyan-400 hover:shadow-sm transition-all group"
             >
               <MapPinIcon className="w-6 h-6 text-cyan-600 mb-2" />
-              <h4 className="text-sm font-bold text-slate-900 group-hover:text-cyan-700">Sensor Stations & Devices</h4>
-              <p className="text-xs text-slate-500 mt-1">Register new IoT nodes, edit station coordinates, and decommission hardware.</p>
+              <h4 className="text-sm font-bold text-slate-900 group-hover:text-cyan-700">Virtual Monitoring Stations</h4>
+              <p className="text-xs text-slate-500 mt-1">Register virtual stations, edit coordinates, and update station availability.</p>
             </Link>
 
             <Link

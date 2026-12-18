@@ -1,28 +1,37 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AlertProvider } from './context/AlertContext';
 import AppLayout from './layouts/AppLayout';
 import AuthLayout from './layouts/AuthLayout';
 import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 import HomePage from './pages/HomePage';
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminSettingsPage from './pages/admin/AdminSettingsPage';
-import AdminUsersPage from './pages/admin/AdminUsersPage';
-import CitizenDashboardPage from './pages/citizen/CitizenDashboardPage';
-import CitizenTrendsPage from './pages/citizen/CitizenTrendsPage';
-import CitizenAlertsPage from './pages/citizen/CitizenAlertsPage';
-import CitizenMapPage from './pages/citizen/CitizenMapPage';
-import ReportsPage from './pages/reports/ReportsPage';
-import CitizenImageScreeningPage from './pages/citizen/CitizenImageScreeningPage';
-import DevicesPage from './pages/DevicesPage';
-import ProfilePage from './pages/profile/ProfilePage';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RoleRoute from './components/common/RoleRoute';
 import ScrollRestorationHandler from './components/common/ScrollRestorationHandler';
+
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const CitizenDashboardPage = lazy(() => import('./pages/citizen/CitizenDashboardPage'));
+const CitizenTrendsPage = lazy(() => import('./pages/citizen/CitizenTrendsPage'));
+const CitizenAlertsPage = lazy(() => import('./pages/citizen/CitizenAlertsPage'));
+const CitizenMapPage = lazy(() => import('./pages/citizen/CitizenMapPage'));
+const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
+const CitizenImageScreeningPage = lazy(() => import('./pages/citizen/CitizenImageScreeningPage'));
+const DevicesPage = lazy(() => import('./pages/DevicesPage'));
+const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'));
+
+function RouteSuspenseFallback() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-6 text-xs font-medium text-slate-500">
+      Loading view...
+    </div>
+  );
+}
 
 /**
  * Helper to dynamically route /dashboard based on active user role
@@ -45,6 +54,7 @@ export default function App() {
       <AlertProvider>
         <BrowserRouter>
         <ScrollRestorationHandler />
+        <Suspense fallback={<RouteSuspenseFallback />}>
         <Routes>
           {/* Public & Authentication Routes */}
           <Route path="/" element={<AppLayout><HomePage /></AppLayout>} />
@@ -70,8 +80,9 @@ export default function App() {
           <Route path="/alerts" element={<Navigate to="/citizen/alerts" replace />} />
           <Route path="/image-screening" element={<Navigate to="/citizen/image-screening" replace />} />
           
-          {/* Station Devices Topology */}
+          {/* Virtual Monitoring Stations Topology */}
           <Route path="/devices" element={<RoleRoute allowedRoles={['Citizen', 'Admin']}><DevicesPage /></RoleRoute>} />
+          <Route path="/stations" element={<Navigate to="/devices" replace />} />
 
           {/* Legacy /hardware redirects to citizen dashboard */}
           <Route path="/hardware" element={<Navigate to="/citizen" replace />} />
@@ -96,6 +107,7 @@ export default function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
       </AlertProvider>
     </AuthProvider>

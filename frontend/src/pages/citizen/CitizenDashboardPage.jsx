@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ResponsiveContainer,
   LineChart,
@@ -11,6 +11,7 @@ import {
   CartesianGrid,
   Tooltip,
   ReferenceLine,
+  Legend,
   PieChart,
   Pie,
   Cell
@@ -96,80 +97,123 @@ function MultiParamTooltip({ active, payload, label }) {
 
 export default function CitizenDashboardPage() {
   const { user } = useAuth();
-  const {
-    reading: liveReading,
-    refreshing,
-    refresh
-  } = useLiveMonitoring();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryNodeId = searchParams.get('nodeId');
 
   // Station and Time Range Filter State
-  const [selectedStationId, setSelectedStationId] = useState('ALL');
+  const [selectedStationId, setSelectedStationId] = useState(queryNodeId || 'ALL');
   const [timeRange, setTimeRange] = useState('24H');
   const [chartMode, setChartMode] = useState('overview'); // 'overview' | 'pH' | 'turbidity' | 'tds' | 'temperature'
 
   // Fleet & Station Data State
   const [stations, setStations] = useState(DEMO_STATIONS);
+  const [readingsByNode, setReadingsByNode] = useState(DEMO_LATEST_READINGS_BY_NODE);
   const [alertsList, setAlertsList] = useState(DEMO_ALERTS);
   const [trendData, setTrendData] = useState([]);
-  const [totalReadingsCount, setTotalReadingsCount] = useState(2840);
+  const [trendLoading, setTrendLoading] = useState(false);
+  const [trendError, setTrendError] = useState(null);
+  const [totalReadingsCount, setTotalReadingsCount] = useState(0);
   const [isDemoData, setIsDemoData] = useState(true);
 
-  // Load registered sensor stations and active alerts
+  const effectiveNodeId = selectedStationId === 'ALL'
+    ? (stations[0]?.nodeId || 'NODE-01-INDORE-WARD12')
+    : selectedStationId;
+
+  const {
+    reading: liveReading,
+    refreshing,
+    refresh
+  } = useLiveMonitoring({ nodeId: effectiveNodeId, includeAlerts: false });
+
   useEffect(() => {
-    let mounted = true;
-
-    async function loadFleetContext() {
-      try {
-        const [nodesRes, alertsRes] = await Promise.all([
-          api.sensor.getNodes().catch(() => null),
-          api.alerts.getAll({ limit: 50 }).catch(() => null)
-        ]);
-
-        if (!mounted) return;
-
-        if (nodesRes?.data && Array.isArray(nodesRes.data) && nodesRes.data.length > 0) {
-          setStations(nodesRes.data);
-          setIsDemoData(false);
-        } else {
-          setStations(DEMO_STATIONS);
-          setIsDemoData(true);
-        }
-
-        if (alertsRes?.data && Array.isArray(alertsRes.data) && alertsRes.data.length > 0) {
-          setAlertsList(alertsRes.data);
-        } else {
-          setAlertsList(DEMO_ALERTS);
-        }
-      } catch {
-        if (mounted) {
-          setStations(DEMO_STATIONS);
-          setAlertsList(DEMO_ALERTS);
-          setIsDemoData(true);
-        }
-      }
+    if (queryNodeId) {
+      setSelectedStationId(queryNodeId);
     }
+  }, [queryNodeId]);
 
-    loadFleetContext();
-    return () => { mounted = false; };
+  const handleStationChange = (nextNodeId) => {
+    setSelectedStationId(nextNodeId);
+    if (nextNodeId === 'ALL') {
+      searchParams.delete('nodeId');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ nodeId: nextNodeId }, { replace: true });
+    }
+  };
+
+  // Load registered virtual monitoring stations with batched latest readings and alerts
+  const loadFleetContext = React.useCallback(async () => {
+    try {
+      const [nodesRes, alertsRes] = await Promise.all([
+        api.sensor.getNodes({ includeLatest: true }).catch(() => null),
+        api.alerts.getAll({ limit: 50 }).catch(() => null)
+      ]);
+
+      if (nodesRes?.data && Array.isArray(nodesRes.data) && nodesRes.data.length > 0) {
+        const perNode = {};
+        const missingLatest = [];
+        nodesRes.data.forEach((st) => {
+          if (st.latestReading && st.latestReading.nodeId === st.nodeId) {
+            perNode[st.nodeId] = st.latestReading;
+          } else {
+            missingLatest.push(st);
+          }
+        });
+        if (missingLatest.length > 0 && nodesRes.data.every((st) => st.latestReading === undefined)) {
+          const latestResponses = await Promise.all(
+            nodesRes.data.map((st) => api.sensor.getLatestReading(st.nodeId).catch(() => null))
+          );
+          nodesRes.data.forEach((st, idx) => {
+            const item = latestResponses[idx]?.data;
+            if (item && item.nodeId === st.nodeId) {
+              perNode[st.nodeId] = item;
+            }
+          });
+        }
+        setStations(nodesRes.data);
+        setReadingsByNode(perNode);
+        setIsDemoData(false);
+        setAlertsList(alertsRes?.data && Array.isArray(alertsRes.data) ? alertsRes.data : []);
+      } else {
+        setStations(DEMO_STATIONS);
+        setReadingsByNode(DEMO_LATEST_READINGS_BY_NODE);
+        setIsDemoData(true);
+        setAlertsList(alertsRes?.data && Array.isArray(alertsRes.data) ? alertsRes.data : DEMO_ALERTS);
+      }
+    } catch {
+      setStations(DEMO_STATIONS);
+      setReadingsByNode(DEMO_LATEST_READINGS_BY_NODE);
+      setAlertsList(DEMO_ALERTS);
+      setIsDemoData(true);
+    }
   }, []);
 
-  // Compute fleet statistics dynamically from the actual effective station and alert list
-  const fleetSummary = useMemo(() => {
-    return calculateFleetSummary(stations, alertsList);
-  }, [stations, alertsList]);
+  useEffect(() => {
+    loadFleetContext();
+  }, [loadFleetContext]);
 
-  // Determine current active station reading
-  const effectiveNodeId = selectedStationId === 'ALL' ? 'NODE-01-INDORE-WARD12' : selectedStationId;
+  const effectiveReadingsByNode = useMemo(() => {
+    if (!isDemoData && liveReading && liveReading.nodeId) {
+      return { ...readingsByNode, [liveReading.nodeId]: liveReading };
+    }
+    return readingsByNode;
+  }, [isDemoData, liveReading, readingsByNode]);
+
+  // Compute fleet statistics dynamically from the actual effective station, reading, and alert list
+  const fleetSummary = useMemo(() => {
+    return calculateFleetSummary(stations, alertsList, effectiveReadingsByNode);
+  }, [stations, alertsList, effectiveReadingsByNode]);
+
+  // Determine current active station reading strictly matching effectiveNodeId
   const currentStationReading = useMemo(() => {
     if (isDemoData) {
       return DEMO_LATEST_READINGS_BY_NODE[effectiveNodeId] || DEMO_LATEST_READING;
     }
-    // If viewing single station from real data
-    if (liveReading?.nodeId === effectiveNodeId) {
+    if (liveReading && liveReading.nodeId === effectiveNodeId) {
       return liveReading;
     }
-    return liveReading || DEMO_LATEST_READING;
-  }, [isDemoData, effectiveNodeId, liveReading]);
+    return effectiveReadingsByNode[effectiveNodeId] || { nodeId: effectiveNodeId, timestamp: null };
+  }, [isDemoData, effectiveNodeId, liveReading, effectiveReadingsByNode]);
 
   // Load telemetry trends based on selected station and time range
   useEffect(() => {
@@ -177,6 +221,8 @@ export default function CitizenDashboardPage() {
 
     async function fetchTrendAnalytics() {
       const targetNodeId = selectedStationId === 'ALL' ? 'NODE-01-INDORE-WARD12' : selectedStationId;
+      setTrendLoading(true);
+      setTrendError(null);
       const now = Date.now();
       let fromDate;
       if (timeRange === '24H') fromDate = new Date(now - 24 * 60 * 60 * 1000).toISOString();
@@ -188,10 +234,13 @@ export default function CitizenDashboardPage() {
           nodeId: targetNodeId,
           from: fromDate,
           limit: 100
-        }).catch(() => null);
+        });
 
-        if (mounted && historyRes?.data && Array.isArray(historyRes.data) && historyRes.data.length > 0) {
-          const formatted = historyRes.data.map((r) => {
+        if (!mounted) return;
+        const rows = Array.isArray(historyRes?.data) ? historyRes.data : [];
+
+        if (rows.length > 0) {
+          const formatted = rows.map((r) => {
             const d = new Date(r.timestamp);
             const timeLabel = timeRange === '24H'
               ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -210,25 +259,31 @@ export default function CitizenDashboardPage() {
             };
           });
           setTrendData(formatted);
-          setTotalReadingsCount(historyRes.data.length);
-        } else if (mounted) {
-          // Calibrated demo historical telemetry
+          setTotalReadingsCount(rows.length);
+        } else {
+          // Real backend responded 200 OK with zero readings — keep honest empty array
+          setTrendData([]);
+          setTotalReadingsCount(0);
+        }
+      } catch (err) {
+        if (!mounted) return;
+        if (isDemoData) {
           const demoTrend = getDemoHistoricalReadings({ nodeId: targetNodeId, timeRange, limit: 100 });
           setTrendData(demoTrend);
-          setTotalReadingsCount(2840);
+          setTotalReadingsCount(demoTrend.length);
+        } else {
+          setTrendData([]);
+          setTotalReadingsCount(0);
+          setTrendError(err?.message || 'Unable to load historical trend telemetry from the backend.');
         }
-      } catch {
-        if (mounted) {
-          const demoTrend = getDemoHistoricalReadings({ nodeId: targetNodeId, timeRange, limit: 100 });
-          setTrendData(demoTrend);
-          setTotalReadingsCount(2840);
-        }
+      } finally {
+        if (mounted) setTrendLoading(false);
       }
     }
 
     fetchTrendAnalytics();
     return () => { mounted = false; };
-  }, [selectedStationId, timeRange]);
+  }, [selectedStationId, timeRange, isDemoData]);
 
   // Parameter calculation metrics for single-parameter chart view
   const singleParamStats = useMemo(() => {
@@ -248,45 +303,52 @@ export default function CitizenDashboardPage() {
     };
   }, [chartMode, trendData]);
 
-  // Filter active breach alerts
+  // Filter active breach alerts (scoped to selected station when a station filter is active)
   const activeAlerts = useMemo(() => {
-    return alertsList.filter((a) => a.status === 'Active');
-  }, [alertsList]);
+    return alertsList.filter(
+      (a) => a.status === 'Active' && (selectedStationId === 'ALL' || a.nodeId === selectedStationId)
+    );
+  }, [alertsList, selectedStationId]);
 
   // Selected station metadata
-  const currentStationObj = stations.find((s) => s.nodeId === effectiveNodeId) || stations[0];
+  const currentStationObj = stations.find((s) => s.nodeId === effectiveNodeId) || stations[0] || { nodeId: effectiveNodeId, name: effectiveNodeId };
 
   return (
     <CitizenLayout>
       <div className="space-y-6">
-        {/* Simulated Telemetry Banner */}
-        {isDemoData && (
-          <DemoBadge variant="banner" />
-        )}
+        {/* Simulated Monitoring Banner */}
+        <DemoBadge
+          variant="banner"
+          message={
+            isDemoData
+              ? 'Software Simulation Preview Active: Displaying calibrated fallback readings for 4 virtual Indore monitoring stations across pH, Turbidity, TDS, and Temperature.'
+              : 'Live Software Simulation Active: Receiving continuous 30-second simulated water-quality readings from the backend simulation engine across 4 virtual Indore stations.'
+          }
+        />
 
         {/* 1. Header with Page Title, Station Selector, and Live Indicator */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Citizen Dashboard</h1>
-              {isDemoData && <DemoBadge text="Simulated Dataset" />}
+              <DemoBadge text="Simulated Telemetry" />
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Multi-parameter water quality telemetry and autonomous threshold monitoring across Indore
+              Software-simulated water quality monitoring and autonomous threshold tracking across Indore
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
             {/* Station Selector Dropdown */}
-            <div className="flex items-center gap-2">
-              <label htmlFor="station-select" className="text-xs font-semibold text-slate-600 hidden md:inline">
+            <div className="flex items-center gap-2 min-w-0 max-w-full">
+              <label htmlFor="station-select" className="text-xs font-semibold text-slate-600 hidden md:inline shrink-0">
                 Station:
               </label>
               <select
                 id="station-select"
                 value={selectedStationId}
-                onChange={(e) => setSelectedStationId(e.target.value)}
-                className="px-3 py-1.5 text-xs font-semibold bg-white border border-[#BAE6FD] rounded-xl text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
+                onChange={(e) => handleStationChange(e.target.value)}
+                className="px-3 py-1.5 text-xs font-semibold bg-white border border-[#BAE6FD] rounded-xl text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#0284C7] max-w-full min-w-0 truncate"
                 aria-label="Select Monitoring Station"
               >
                 <option value="ALL">Fleet Overview (All 4 Stations)</option>
@@ -301,16 +363,19 @@ export default function CitizenDashboardPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={refresh}
+              onClick={() => {
+                refresh();
+                loadFleetContext();
+              }}
               loading={refreshing}
               className="text-xs border-slate-300"
             >
-              ↻ Refresh Telemetry
+              ↻ Refresh Data
             </Button>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{isDemoData ? 'Simulated' : 'Live IoT'}</span>
+              <span>{isDemoData ? 'Simulated Preview' : 'Simulated Live'}</span>
             </div>
           </div>
         </div>
@@ -328,8 +393,7 @@ export default function CitizenDashboardPage() {
             <div className="mt-3">
               <span className="text-3xl font-bold tabular-nums text-slate-900">{fleetSummary.totalStations}</span>
               <p className="text-[11px] font-semibold text-cyan-700 mt-1 flex items-center gap-1">
-                <span>{fleetSummary.totalStations} calibrated monitoring nodes</span>
-                {isDemoData && <span className="text-[10px] text-amber-700 font-bold">(Simulated)</span>}
+                <span>{fleetSummary.totalStations} virtual monitoring stations</span>
               </p>
             </div>
           </div>
@@ -362,7 +426,7 @@ export default function CitizenDashboardPage() {
               <span className="text-3xl font-bold tabular-nums text-slate-900">{fleetSummary.alertStations}</span>
               <p className="text-[11px] font-semibold text-amber-700 mt-1">
                 {fleetSummary.alertStations > 0
-                  ? `${fleetSummary.alertStations} station requires inspection`
+                  ? `${fleetSummary.alertStations} ${fleetSummary.alertStations === 1 ? 'station requires' : 'stations require'} inspection`
                   : 'Zero threshold breaches active'}
               </p>
             </div>
@@ -371,7 +435,7 @@ export default function CitizenDashboardPage() {
           {/* Card 4: Total Readings */}
           <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-card">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Telemetry Points Logged</span>
+              <span className="text-xs font-semibold text-slate-500">Trend Window Points</span>
               <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <BarChartIcon className="w-5 h-5 text-blue-600" />
               </div>
@@ -381,9 +445,94 @@ export default function CitizenDashboardPage() {
                 {totalReadingsCount.toLocaleString()}
               </span>
               <p className="text-[11px] font-semibold text-slate-500 mt-1">
-                Time-series sensor records ingested
+                Simulated records ({timeRange} · {effectiveNodeId})
               </p>
             </div>
+          </div>
+        </div>
+
+        {/* 2.5 Four Virtual Indore Monitoring Stations Strip (Click to synchronize dashboard view) */}
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-card">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Virtual Indore Monitoring Stations</h2>
+              <p className="text-xs text-slate-500">
+                Click any station to focus all dashboard metrics, charts, and alerts on that station&apos;s simulated readings
+              </p>
+            </div>
+            <DemoBadge text="Simulated 4-Station Fleet" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {stations.map((st) => {
+              const stReading = effectiveReadingsByNode[st.nodeId] || null;
+              const stAlerts = alertsList.filter((a) => a.nodeId === st.nodeId && a.status === 'Active');
+              const stStatus = st.status === 'Offline'
+                ? 'Offline'
+                : stAlerts.some((a) => a.severity === 'Critical' || a.severity === 'High') || stReading?.overallStatus === 'Unsafe'
+                ? 'Unsafe'
+                : stAlerts.length > 0 || stReading?.overallStatus === 'Caution'
+                ? 'Caution'
+                : 'Safe';
+              const isSelected = effectiveNodeId === st.nodeId;
+
+              return (
+                <button
+                  key={st.nodeId}
+                  type="button"
+                  onClick={() => handleStationChange(st.nodeId)}
+                  className={`text-left p-3.5 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284C7] ${
+                    isSelected
+                      ? 'bg-[#F0FAFF] border-[#0284C7] ring-1 ring-[#0284C7]/30'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-[#7DD3FC] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate" title={st.name}>
+                        {st.name || st.nodeId}
+                      </p>
+                      <span className="text-[10px] font-mono text-slate-500 block truncate">{st.nodeId}</span>
+                    </div>
+                    <Badge
+                      variant={
+                        stStatus === 'Unsafe' ? 'unsafe' : stStatus === 'Caution' ? 'caution' : stStatus === 'Offline' ? 'neutral' : 'safe'
+                      }
+                      size="sm"
+                    >
+                      {stStatus}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3 pt-2.5 border-t border-slate-200/70 text-[11px]">
+                    <div>
+                      <span className="text-slate-500">pH: </span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {typeof stReading?.pH === 'number' ? stReading.pH.toFixed(2) : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Turbidity: </span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {typeof stReading?.turbidity === 'number' ? `${stReading.turbidity.toFixed(2)} NTU` : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">TDS: </span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {typeof stReading?.tds === 'number' ? `${Math.round(stReading.tds)} ppm` : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Temp: </span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {typeof stReading?.temperature === 'number' ? `${stReading.temperature.toFixed(1)} °C` : '—'}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -407,7 +556,7 @@ export default function CitizenDashboardPage() {
                       : 'Water Temperature (°C) Trend'}
                   </h3>
                   <span className="text-[11px] text-slate-500 font-medium">
-                    [{selectedStationId === 'ALL' ? 'Station 1 Preview' : currentStationObj.nodeId}]
+                    [{currentStationObj.nodeId} · Simulated]
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -492,9 +641,20 @@ export default function CitizenDashboardPage() {
 
             {/* Chart Container */}
             <div className="h-72 sm:h-80 w-full pt-4">
-              {trendData.length === 0 ? (
+              {trendLoading ? (
                 <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                  No telemetry recorded for the selected station and time range
+                  Loading simulated telemetry...
+                </div>
+              ) : trendError ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-rose-600 bg-rose-50/60 rounded-xl border border-rose-200 p-4 text-center">
+                  <span>{trendError}</span>
+                  <Button variant="outline" size="sm" onClick={() => setTimeRange((prev) => prev)} className="text-xs">
+                    Retry via Header Refresh
+                  </Button>
+                </div>
+              ) : trendData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-500 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 p-4 text-center">
+                  No simulated readings recorded yet for {currentStationObj.name} in the {timeRange} window.
                 </div>
               ) : chartMode === 'overview' ? (
                 /* Dual-Axis Line Chart: Left Axis for pH, Turbidity, Temp; Right Axis for TDS */
@@ -508,7 +668,7 @@ export default function CitizenDashboardPage() {
                       stroke="#94a3b8"
                       fontSize={11}
                       tickLine={false}
-                      domain={[0, 45]}
+                      domain={[0, (dataMax) => Math.max(45, Math.ceil((dataMax || 40) + 5))]}
                       label={{ value: 'pH / NTU / °C', angle: -90, position: 'insideLeft', offset: 12, fill: '#64748b', fontSize: 10 }}
                     />
                     {/* Right Y-Axis for TDS */}
@@ -518,10 +678,11 @@ export default function CitizenDashboardPage() {
                       stroke="#059669"
                       fontSize={11}
                       tickLine={false}
-                      domain={[0, 600]}
+                      domain={[0, (dataMax) => Math.max(600, Math.ceil((dataMax || 500) * 1.15))]}
                       label={{ value: 'TDS (ppm)', angle: 90, position: 'insideRight', offset: 12, fill: '#059669', fontSize: 10 }}
                     />
                     <Tooltip content={<MultiParamTooltip />} />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <Line
                       yAxisId="left"
                       type="monotone"
@@ -604,9 +765,13 @@ export default function CitizenDashboardPage() {
                       fontSize={11}
                       tickLine={false}
                       domain={
-                        chartMode === 'pH' ? [5.5, 9.5] :
-                        chartMode === 'turbidity' ? [0, 8] :
-                        chartMode === 'tds' ? [100, 600] : [15, 35]
+                        chartMode === 'pH'
+                          ? [(dataMin) => Math.min(5.5, Math.floor((dataMin ?? 6) - 0.5)), (dataMax) => Math.max(9.5, Math.ceil((dataMax ?? 8.5) + 0.5))]
+                          : chartMode === 'turbidity'
+                          ? [0, (dataMax) => Math.max(8, Math.ceil((dataMax ?? 5) * 1.2))]
+                          : chartMode === 'tds'
+                          ? [0, (dataMax) => Math.max(650, Math.ceil((dataMax ?? 500) * 1.15))]
+                          : [10, (dataMax) => Math.max(42, Math.ceil((dataMax ?? 35) + 4))]
                       }
                       label={{
                         value: chartMode === 'pH' ? 'pH' : chartMode === 'turbidity' ? 'NTU' : chartMode === 'tds' ? 'ppm' : '°C',
@@ -630,6 +795,7 @@ export default function CitizenDashboardPage() {
                         />
                       }
                     />
+                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     {/* Reference Lines for BIS Standards */}
                     {chartMode === 'pH' && (
                       <>
@@ -647,10 +813,14 @@ export default function CitizenDashboardPage() {
                       <ReferenceLine y={500} stroke="#059669" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: 'Desirable Upper Limit (500 ppm)', fill: '#059669', fontSize: 10, position: 'insideTopLeft' }} />
                     )}
                     {chartMode === 'temperature' && (
-                      <ReferenceLine y={35.0} stroke="#EF4444" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: 'Caution Threshold (35.0 °C)', fill: '#EF4444', fontSize: 10, position: 'insideTopLeft' }} />
+                      <>
+                        <ReferenceLine y={35.0} stroke="#F59E0B" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: 'Caution Threshold (35.0 °C)', fill: '#B45309', fontSize: 10, position: 'insideBottomLeft' }} />
+                        <ReferenceLine y={40.0} stroke="#EF4444" strokeDasharray="4 4" strokeWidth={1.5} label={{ value: 'Max Limit (40.0 °C)', fill: '#DC2626', fontSize: 10, position: 'insideTopLeft' }} />
+                      </>
                     )}
                     <Area
                       type="monotone"
+                      name={`${chartMode === 'pH' ? 'pH' : chartMode === 'turbidity' ? 'Turbidity' : chartMode === 'tds' ? 'TDS' : 'Temperature'} (Simulated)`}
                       dataKey={chartMode === 'tds' ? 'TDS' : chartMode === 'turbidity' ? 'Turbidity' : chartMode === 'temperature' ? 'Temperature' : 'pH'}
                       stroke={
                         chartMode === 'pH' ? '#0284C7' :
@@ -713,8 +883,14 @@ export default function CitizenDashboardPage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="font-semibold text-slate-700">{fleetSummary.alertStations} Caution</span>
+                <span className="font-semibold text-slate-700">{fleetSummary.cautionStations ?? 0} Caution</span>
               </div>
+              {(fleetSummary.unsafeStations ?? 0) > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                  <span className="font-semibold text-slate-700">{fleetSummary.unsafeStations} Unsafe</span>
+                </div>
+              )}
               {fleetSummary.offlineStations > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
@@ -729,17 +905,19 @@ export default function CitizenDashboardPage() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Latest Ingested Telemetry — {currentStationObj.name}
+              Latest Simulated Reading — {currentStationObj.name}
             </span>
             <span className="text-[11px] text-slate-400">
               Timestamp:{' '}
               <span className="font-mono">
-                {new Date(currentStationReading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {currentStationReading?.timestamp
+                  ? new Date(currentStationReading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                  : 'Loading...'}
               </span>
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {/* Card 1: pH */}
             <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between">
               <div>
@@ -838,21 +1016,26 @@ export default function CitizenDashboardPage() {
                   Ambient: 10 — 40 °C
                 </span>
               </div>
-              <Badge variant="safe" size="sm">Normal</Badge>
-            </div>
-
-            {/* Card 5: Dissolved Oxygen */}
-            <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between">
-              <div>
-                <span className="text-[11px] text-slate-500 font-medium">Dissolved Oxygen</span>
-                <p className="text-2xl font-semibold font-mono text-slate-900 mt-0.5">
-                  {typeof currentStationReading?.dissolvedOxygen === 'number' ? `${currentStationReading.dissolvedOxygen.toFixed(1)} mg/L` : '7.2 mg/L'}
-                </p>
-                <span className="text-[10px] text-slate-500 font-semibold">
-                  Standard: ≥ 5.0 mg/L
-                </span>
-              </div>
-              <Badge variant="safe" size="sm">Healthy</Badge>
+              <Badge
+                variant={
+                  typeof currentStationReading?.temperature === 'number'
+                    ? currentStationReading.temperature > 40.0
+                      ? 'unsafe'
+                      : currentStationReading.temperature > 35.0
+                      ? 'caution'
+                      : 'safe'
+                    : 'neutral'
+                }
+                size="sm"
+              >
+                {typeof currentStationReading?.temperature === 'number'
+                  ? currentStationReading.temperature > 40.0
+                    ? 'High'
+                    : currentStationReading.temperature > 35.0
+                    ? 'Caution'
+                    : 'Normal'
+                  : 'Unknown'}
+              </Badge>
             </div>
           </div>
         </div>

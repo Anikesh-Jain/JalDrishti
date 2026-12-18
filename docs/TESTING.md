@@ -1,9 +1,9 @@
 # JalDrishti Automated Testing & Verification Documentation
 
 ## 1. Overview & Objective
-This document outlines the testing architecture, suites, execution workflows, and verification results for **Phase 25: Expanded Automated Testing**, the final software phase of the **JalDrishti** water quality monitoring system.
+This document outlines the testing architecture, suites, execution workflows, and verification results for the **JalDrishti** software-only water quality monitoring and simulation platform.
 
-The automated verification layer establishes software correctness, integration fidelity, security hardening, and regression coverage for Phases 0 through 24 before any physical hardware/firmware (Phases 26–31) deployment occurs.
+The automated verification layer establishes software correctness, simulation engine integrity, integration fidelity, security hardening, and regression coverage across all 19 specialized suites.
 
 > **Academic Prototype Notice**: JalDrishti is developed and evaluated as an academic working prototype. These automated verification suites validate functional compliance with the Software Requirements Specification (SRS) and System Synopsis under controlled prototype conditions, rather than commercial regulatory certification.
 
@@ -14,7 +14,7 @@ The automated verification layer establishes software correctness, integration f
 ### 2.1 Lightweight Node.js Harness
 Rather than introducing heavy external dependencies (such as Jest or Cypress) that could conflict with native ESM/CJS packaging or require background daemons, JalDrishti uses an extensible, deterministic test harness built natively on Node.js and Mongoose:
 
-- **Harness Module**: `scripts/phase25/testContext.js`
+- **Harness Module**: `tests/testContext.js`
 - **Dynamic Port Allocation**: Ephemeral HTTP server binding (`port: 0`), preventing TCP port collisions with local development servers.
 - **MongoDB Connection Sharing**: Leverages the project's native `db.js` Mongoose connection pool.
 - **Isolated State Lifecycle**: Suites setup and teardown their own ephemeral test data (readings, alerts, users, notifications, image checks).
@@ -27,13 +27,13 @@ tests/
 ├── testContext.js                # Core test harness, HTTP client, assertions
 ├── auth.test.js                  # Authentication, profile updates, forgot/reset password
 ├── rbac.test.js                  # Role-based access control (Citizen vs Admin)
-├── sensor.test.js                # Sensor telemetry ingestion & schema boundaries
+├── sensor.test.js                # Virtual station telemetry validation & hardware removal
 ├── thresholds.test.js            # Dynamic threshold evaluation engine
 ├── alerts.test.js                # Alert lifecycle (breach, deduplication, resolution)
 ├── notifications.test.js         # Notification audit & SMS gateway adapter
 ├── history.test.js               # Historical readings querying & filtering
 ├── alertHistory.test.js          # Alert history, filters & detail querying
-├── mapNodes.test.js              # Sensor nodes, geographical map API & admin CRUD
+├── mapNodes.test.js              # Virtual monitoring stations, map API & admin CRUD
 ├── reports.test.js               # Report generation & RFC4180 CSV export
 ├── adminSettings.test.js         # Admin thresholds & SMS configuration
 ├── aiScreening.test.js           # AI water image screening & model validation
@@ -42,7 +42,8 @@ tests/
 ├── frontend.test.js              # Frontend routing & production build verification
 ├── fullIntegration.test.js       # 34-step end-to-end software integration workflow
 ├── userManagement.test.js        # User deletion safeguards & account administration
-└── contactInquiries.test.js      # Contact inquiry management, reviews & responses
+├── contactInquiries.test.js      # Contact inquiry management, reviews & responses
+└── simulation.test.js            # Simulation engine, scheduler, scenarios & retention
 ```
 
 ---
@@ -51,9 +52,9 @@ tests/
 
 | Suite # | Suite Name | Tests / Assertions | Scope & Responsibilities |
 |---|---|---|---|
-| **1** | Authentication | 22 | User registration, login, bcrypt password hashing, JWT signing/expiry/tamper resistance, `/me` endpoint, profile update, role tampering prevention, demo login initials, forgot/reset password token cycle. |
-| **2** | Authorization & RBAC | 13 | 401 unauthenticated enforcement, 403 Citizen exclusion from Admin routes, authorized Citizen and Admin routes across 10 functional endpoints. |
-| **3** | Sensor Ingestion | 19 | Device key authentication, node state validation, missing fields, type coercion rejection, physical domain bounds (pH 0-14, non-negative turbidity/TDS), NoSQL injection defense, `lastSeen` update. |
+| **1** | Authentication | 26 | User registration, login, bcrypt password hashing, JWT signing/expiry/tamper resistance, `/me` endpoint, profile update, role tampering prevention, demo login, forgot/reset password, Google OAuth Admin/Citizen sync. |
+| **2** | Authorization & RBAC | 13 | 401 unauthenticated enforcement, 403 Citizen exclusion from Admin routes, authorized Citizen and Admin routes across core functional endpoints. |
+| **3** | Telemetry & Hardware Removal | 16 | Confirms legacy `/api/hardware/*` and `/api/auth/onboarding` routes return 404, validates `Reading` schema bounds across the 4 standardized parameters (`pH`, `turbidity`, `tds`, `temperature`), and enforces authenticated telemetry retrieval. |
 | **4** | Threshold Engine | 17 | Evaluation across all 4 parameters (pH, turbidity, TDS, temperature), below/exact/above boundaries, disabled parameter passthrough, missing threshold fallback. |
 | **5** | Alert Lifecycle | 10 | Safe state (no alert), initial breach (Active alert), duplicate breach deduplication (`breachCount` increment), safe recovery (Resolved transition), re-breach (new alert), parameter/node independence. |
 | **6** | Notification & SMS | 7 | Audit record persistence, plain-language SMS message formatting, duplicate notification prevention, re-breach notification, disabled SMS toggle, Admin phone masking. |
@@ -65,10 +66,11 @@ tests/
 | **12** | AI Water Image Screening | 16 | Multipart upload validation, 0-byte rejection, spoofed MIME magic-byte detection, >5MB file rejection, Clear/Murky/Non-water classifications, confidence normalization (0-100%), student safety advisory, citizen isolation, admin aggregate view, mock provider fallback, Gemini model prefix normalization. |
 | **13** | Security Regression | 7 | Security audit regressions: NoSQL operator injection, malformed credentials, invalid ObjectId handling, `X-Powered-By` suppression, Helmet headers, CORS rejection, zero secrets in error responses. |
 | **14** | API Contract & Consistency | 6 | Standardized parameter names (`pH`, `turbidity`, `tds`, `temperature`), units (`NTU`, `ppm`, `°C`), status codes, frontend API client endpoint alignment. |
-| **15** | Frontend Verification | 5 | Verification of 10 application routes in `App.jsx`, role guards (`RoleRoute`), physical existence of page components, production bundle existence, zero backend secrets in bundle. |
-| **16** | Full Software Integration | 34 | Complete end-to-end multi-user workflow traversing all 34 lifecycle steps from authentication through telemetry, breach, deduplication, SMS dispatch, resolution, re-breach, reporting, map, image screening, and isolation. |
+| **15** | Frontend Verification | 8 | Verification of 10 application routes in `App.jsx`, role guards (`RoleRoute`), physical existence of page components, production bundle existence, zero backend secrets in bundle, Admin Portal gating, Inter/IBM Plex Mono typography audit. |
+| **16** | Full Software Integration | 34 | Complete end-to-end multi-user workflow traversing simulation tick/scenario triggers, breach, deduplication, notification dispatch, resolution, re-breach, reporting, map, image screening, and isolation. |
 | **17** | User Management & Deletion | 8 | User deletion endpoint security, unauthenticated/citizen rejection, self-deletion prevention, invalid/non-existent user handling, admin deletion execution, last remaining admin safeguard. |
 | **18** | Contact Inquiry Management | 13 | Citizen contact inquiry submission, validation, unique reference ID (`INQ-*`), citizen access denial to admin review, admin listing/status updates, admin inquiry reply logging with timestamps, resolution lifecycle. |
+| **19** | Simulation Engine & Scheduler | 27 | Virtual station initialization, realistic 4-parameter variation, `normal`/contamination/recovery scenarios, non-duplicating backfill, simulated-only retention cleanup, Admin-only `/api/simulation/*` APIs, Citizen 403 rejection, test-safe scheduler lifecycle. |
 
 ---
 
@@ -79,7 +81,7 @@ tests/
 - **MongoDB**: Active MongoDB database accessible via `backend/.env` `MONGODB_URI` (or via `npm run db:local`)
 
 ### 4.2 Consolidated Master Suite Execution
-To run all 18 test suites:
+To run all 19 test suites (251 assertions):
 ```bash
 npm test
 ```
@@ -153,20 +155,21 @@ Frontend Verification              PASS        5         0         5
 Full Software Integration          PASS        34        0         34
 User Management & Deletion         PASS        8         0         8
 Contact Inquiry Management         PASS        13        0         13
+Simulation Engine & Scheduler      PASS        27        0         27
 --------------------------------------------------------------------------------
-TOTAL                              PASS        216       0         216
+TOTAL                              PASS        251       0         251
 ================================================================================
 ```
 
 ### Cumulative Verification Matrix
-- **Consolidated Software Test Suite**: 216 / 216 Passed (0 Failed)
+- **Consolidated Software Test Suite**: 251 / 251 Passed (0 Failed)
 - **Frontend Production Build**: Vite build successful (0 errors)
 - **Backend Operational Health**: `/health` HTTP 200 OK
-- **Cumulative Automated Checks**: 216 fully automated checks across 18 specialized suites.
+- **Cumulative Automated Checks**: 251 fully automated checks across 19 specialized suites.
 
 ---
 
-## 8. Known Limitations (Academic Prototype Scope)
+## 8. Known Limitations (Software-Only Scope)
 1. **SMS Gateway**: Tested via `mockSmsGateway.js` adapter. Real Twilio/cellular SMS dispatch requires active carrier credentials and a funded provider balance.
-2. **AI Vision Model**: Live Google Gemini 1.5 Flash screening requires a valid `GEMINI_API_KEY`. In its absence, the pipeline safely falls back to returning HTTP 503 or running under the test-only mock provider.
-3. **Hardware & Firmware**: Zero physical ESP32 or sensor calibration tests were conducted in this phase; these are strictly reserved for Phase 26+.
+2. **AI Vision Model**: Live Google Gemini Vision screening requires a valid `GEMINI_API_KEY`. In its absence, the pipeline safely returns HTTP 503 or runs under test-only mock controls.
+3. **Software Simulation Only**: JalDrishti operates exclusively as a software-only simulation platform; all station readings are generated programmatically rather than read from physical ESP32/Blynk hardware.

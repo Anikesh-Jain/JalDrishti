@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../services/api';
-import { DEMO_LATEST_READING, DEMO_ALERTS } from '../utils/demoData';
+import { DEMO_LATEST_READING, DEMO_LATEST_READINGS_BY_NODE, DEMO_ALERTS } from '../utils/demoData';
 
 const DEFAULT_POLL_INTERVAL_MS = 30000; // 30 seconds
 const DEFAULT_STALE_AFTER_MS = 300000;   // 5 minutes (300,000 ms)
@@ -27,21 +27,21 @@ const STALE_AFTER_MS = getNumericConfig(
  * JalDrishti Phase 16: useLiveMonitoring Custom Hook
  *
  * Provides controlled polling, telemetry freshness calculation,
- * overlapping-fetch prevention, and graceful error handling for
- * real-time water quality monitoring.
- *
- * Falls back transparently to calibrated simulated demo data when
- * no hardware sensors are active or the database contains no telemetry.
+ * overlapping-fetch prevention, and graceful fallback for simulated
+ * water quality monitoring per selected virtual station.
  *
  * @param {Object} [options]
+ * @param {string} [options.nodeId] - Specific virtual station nodeId to monitor
  * @param {number} [options.pollInterval] - Polling interval in ms (default: 30000)
  * @param {number} [options.staleThreshold] - Stale telemetry threshold in ms (default: 300000)
  * @param {boolean} [options.enabled] - Whether automated polling is active (default: true)
  */
 export default function useLiveMonitoring(options = {}) {
+  const nodeId = options.nodeId && options.nodeId !== 'ALL' ? options.nodeId : null;
   const pollInterval = getNumericConfig(options.pollInterval, POLL_INTERVAL_MS);
   const staleThreshold = getNumericConfig(options.staleThreshold, STALE_AFTER_MS);
   const enabled = options.enabled !== undefined ? Boolean(options.enabled) : true;
+  const includeAlerts = options.includeAlerts !== undefined ? Boolean(options.includeAlerts) : true;
 
   const [reading, setReading] = useState(DEMO_LATEST_READING);
   const [activeAlerts, setActiveAlerts] = useState(() => DEMO_ALERTS.filter((a) => a.status === 'Active'));
@@ -106,10 +106,11 @@ export default function useLiveMonitoring(options = {}) {
       }
 
       try {
-        const [readingRes, alertsRes] = await Promise.allSettled([
-          api.citizen.getLatestReading(),
-          api.citizen.getActiveAlerts()
-        ]);
+        const requests = [api.citizen.getLatestReading(nodeId || undefined)];
+        if (includeAlerts) {
+          requests.push(api.citizen.getActiveAlerts(nodeId ? { nodeId } : {}));
+        }
+        const [readingRes, alertsRes] = await Promise.allSettled(requests);
 
         if (!isMountedRef.current) return;
 
@@ -121,25 +122,29 @@ export default function useLiveMonitoring(options = {}) {
           setError(null);
           evaluateFreshness(freshData);
         } else {
-          // If no real sensor data in database or API error, fall back to calibrated DEMO_LATEST_READING
-          setReading(DEMO_LATEST_READING);
+          // If no database readings exist yet, fall back cleanly to the matching simulated station baseline
+          const fallbackReading = (nodeId && DEMO_LATEST_READINGS_BY_NODE[nodeId]) || DEMO_LATEST_READING;
+          setReading(fallbackReading);
           setIsDemo(true);
           setLastUpdated(new Date());
           setError(null);
         }
 
-        if (alertsRes.status === 'fulfilled' && alertsRes.value?.success && Array.isArray(alertsRes.value.data) && alertsRes.value.data.length > 0) {
-          setActiveAlerts(alertsRes.value.data);
-        } else {
-          setActiveAlerts(DEMO_ALERTS.filter((a) => a.status === 'Active'));
+        if (includeAlerts && alertsRes) {
+          if (alertsRes.status === 'fulfilled' && alertsRes.value?.success && Array.isArray(alertsRes.value.data)) {
+            setActiveAlerts(alertsRes.value.data);
+          } else {
+            const activeDemo = DEMO_ALERTS.filter((a) => a.status === 'Active' && (!nodeId || a.nodeId === nodeId));
+            setActiveAlerts(activeDemo);
+          }
         }
       } catch (err) {
         if (!isMountedRef.current) return;
-        // Network error: keep demo fallback active and notify user
-        setReading(DEMO_LATEST_READING);
+        const fallbackReading = (nodeId && DEMO_LATEST_READINGS_BY_NODE[nodeId]) || DEMO_LATEST_READING;
+        setReading(fallbackReading);
         setIsDemo(true);
-        setActiveAlerts(DEMO_ALERTS.filter((a) => a.status === 'Active'));
-        setError(null); // Don't crash UI with error when demo data is available
+        setActiveAlerts(DEMO_ALERTS.filter((a) => a.status === 'Active' && (!nodeId || a.nodeId === nodeId)));
+        setError(null);
       } finally {
         if (isMountedRef.current) {
           setLoading(false);
@@ -148,7 +153,7 @@ export default function useLiveMonitoring(options = {}) {
         isFetchingRef.current = false;
       }
     },
-    [evaluateFreshness]
+    [evaluateFreshness, nodeId]
   );
 
   // Manual refresh trigger

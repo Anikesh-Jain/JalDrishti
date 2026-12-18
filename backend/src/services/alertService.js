@@ -42,11 +42,16 @@ async function processReadingAlerts(reading, evaluation) {
   const readingTime = reading.timestamp || new Date();
   const readingId = reading._id;
 
+  // Single indexed query for all Active alerts at this station (avoids 4-8 queries per reading)
+  const existingActiveAlerts = await Alert.find({ nodeId, status: 'Active' });
+
   for (const [parameter, paramEval] of Object.entries(evaluation.parameters)) {
     // If threshold evaluation was not performed (missing/disabled config), skip
     if (!paramEval || !paramEval.evaluated) {
       continue;
     }
+
+    const activeForParam = existingActiveAlerts.filter((a) => a.parameter === parameter);
 
     if (paramEval.breach) {
       // ----------------------------------------------------
@@ -59,12 +64,7 @@ async function processReadingAlerts(reading, evaluation) {
       const thresholdMax = paramEval.maximum;
 
       // 1. Check for existing active alert for this node, parameter, and direction
-      const existingActiveAlert = await Alert.findOne({
-        nodeId,
-        parameter,
-        direction,
-        status: 'Active'
-      });
+      const existingActiveAlert = activeForParam.find((a) => a.direction === direction);
 
       if (existingActiveAlert) {
         // Debounce / deduplication: Maintain and update existing active alert
@@ -122,12 +122,7 @@ async function processReadingAlerts(reading, evaluation) {
 
       // If there was an active alert with the opposite direction (e.g. was LOW, now HIGH), resolve it
       const oppositeDirection = direction === 'LOW' ? 'HIGH' : 'LOW';
-      const oppositeActiveAlerts = await Alert.find({
-        nodeId,
-        parameter,
-        direction: oppositeDirection,
-        status: 'Active'
-      });
+      const oppositeActiveAlerts = activeForParam.filter((a) => a.direction === oppositeDirection);
 
       for (const oppAlert of oppositeActiveAlerts) {
         oppAlert.status = 'Resolved';
@@ -136,17 +131,11 @@ async function processReadingAlerts(reading, evaluation) {
         result.resolved.push(oppAlert);
       }
 
-    } else {
+    } else if (activeForParam.length > 0) {
       // ----------------------------------------------------
       // Parameter returned to safe range (Safe)
       // ----------------------------------------------------
-      const activeAlerts = await Alert.find({
-        nodeId,
-        parameter,
-        status: 'Active'
-      });
-
-      for (const activeAlert of activeAlerts) {
+      for (const activeAlert of activeForParam) {
         activeAlert.status = 'Resolved';
         activeAlert.resolvedAt = readingTime;
         await activeAlert.save();

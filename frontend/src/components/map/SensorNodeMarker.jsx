@@ -41,6 +41,13 @@ function buildMarkerIcon({ status = 'Online', overallStatus = 'Safe', hasActiveA
   });
 }
 
+function formatScenarioLabel(scenario) {
+  if (!scenario) return 'Normal Baseline';
+  return String(scenario)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export default function SensorNodeMarker({
   node,
   latestReading = null,
@@ -48,6 +55,15 @@ export default function SensorNodeMarker({
 }) {
   const hasAlerts = activeAlertsCount > 0;
   const isOnline = node?.status?.toLowerCase() === 'online';
+  const rawStatus = latestReading?.overallStatus?.toLowerCase();
+
+  const effectiveStatus = !isOnline
+    ? 'Offline'
+    : rawStatus === 'unsafe' || hasAlerts
+    ? 'Unsafe'
+    : rawStatus === 'caution'
+    ? 'Caution'
+    : 'Safe';
 
   const markerIcon = useMemo(() => {
     return buildMarkerIcon({
@@ -84,53 +100,76 @@ export default function SensorNodeMarker({
             </div>
             <Badge
               variant={
-                latestReading?.overallStatus?.toLowerCase() === 'unsafe' || hasAlerts
+                effectiveStatus === 'Unsafe'
                   ? 'unsafe'
-                  : latestReading?.overallStatus?.toLowerCase() === 'caution'
+                  : effectiveStatus === 'Caution'
                   ? 'caution'
+                  : effectiveStatus === 'Offline'
+                  ? 'neutral'
                   : 'safe'
               }
               size="sm"
             >
-              {hasAlerts ? 'Caution' : latestReading?.overallStatus || (isOnline ? 'Safe' : 'Offline')}
+              {effectiveStatus}
             </Badge>
           </div>
 
-          {/* Telemetry Metrics */}
+          {/* Scenario & Active Alert Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-semibold">
+              Scenario: {formatScenarioLabel(node.activeScenario)}
+            </span>
+            {hasAlerts && (
+              <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
+                {activeAlertsCount} Active {activeAlertsCount === 1 ? 'Alert' : 'Alerts'}
+              </span>
+            )}
+          </div>
+
+          {/* Telemetry Metrics (4 Standardized Simulated Parameters) */}
           <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
             <div>
               <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-medium">pH</span>
               <strong className="text-slate-900 text-sm font-mono font-semibold">
-                {latestReading?.pH !== undefined ? latestReading.pH.toFixed(1) : '7.2'}
+                {typeof latestReading?.pH === 'number' ? latestReading.pH.toFixed(2) : '—'}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-medium">TDS</span>
               <strong className="text-slate-900 text-sm font-mono font-semibold">
-                {latestReading?.tds !== undefined ? `${latestReading.tds} ppm` : '120 ppm'}
+                {typeof latestReading?.tds === 'number' ? `${Math.round(latestReading.tds)} ppm` : '—'}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-medium">Turbidity</span>
               <strong className="text-slate-900 text-sm font-mono font-semibold">
-                {latestReading?.turbidity !== undefined ? `${latestReading.turbidity.toFixed(1)} NTU` : '2.1 NTU'}
+                {typeof latestReading?.turbidity === 'number' ? `${latestReading.turbidity.toFixed(2)} NTU` : '—'}
               </strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-medium">Temperature</span>
               <strong className="text-slate-900 text-sm font-mono font-semibold">
-                {latestReading?.temperature !== undefined ? `${latestReading.temperature.toFixed(1)} °C` : '22.4 °C'}
+                {typeof latestReading?.temperature === 'number' ? `${latestReading.temperature.toFixed(1)} °C` : '—'}
               </strong>
             </div>
           </div>
+          <p className="text-[10px] text-amber-800 bg-amber-50 px-2 py-1 rounded border border-amber-200 font-medium text-center">
+            Simulated Water Quality Station · 4 Parameters Only
+          </p>
 
-          {/* Button: View Details matching reference UI popup */}
-          <div className="pt-1">
+          {/* Synchronized Quick Navigation */}
+          <div className="pt-1 grid grid-cols-2 gap-2">
+            <Link
+              to={`/citizen?nodeId=${encodeURIComponent(node.nodeId)}`}
+              className="block py-2 px-2.5 text-center text-xs font-medium text-[#0284C7] bg-[#F0FAFF] hover:bg-[#E0F7FF] border border-[#BAE6FD] rounded-xl transition-colors"
+            >
+              Dashboard →
+            </Link>
             <Link
               to={`/citizen/trends?nodeId=${encodeURIComponent(node.nodeId)}`}
-              className="block w-full py-2 px-3 text-center text-xs font-medium text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors shadow-xs"
+              className="block py-2 px-2.5 text-center text-xs font-medium text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors shadow-xs"
             >
-              View Details →
+              View Trends →
             </Link>
           </div>
         </div>

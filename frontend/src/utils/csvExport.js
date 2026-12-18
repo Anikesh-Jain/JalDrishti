@@ -64,7 +64,9 @@ export function formatReadingsForCsv(readings = []) {
     typeof r.tds === 'number' ? r.tds : (typeof r.TDS === 'number' ? r.TDS : ''),
     typeof r.temperature === 'number' ? r.temperature : (typeof r.Temperature === 'number' ? r.Temperature : ''),
     r.overallStatus || 'Safe',
-    r.isDemo ? 'Simulated (BIS IS 10500)' : 'Physical IoT'
+    r.isDemo
+      ? 'Simulated Preview (BIS IS 10500)'
+      : `Simulated (${r.source || 'Backend Engine'})`
   ]);
 
   return {
@@ -108,7 +110,7 @@ export function formatAlertsForCsv(alerts = []) {
     a.lastBreachedAt ? new Date(a.lastBreachedAt).toISOString() : '',
     a.resolvedAt ? new Date(a.resolvedAt).toISOString() : '',
     a.breachCount || 1,
-    a.isDemo ? 'Simulated (BIS IS 10500)' : 'Physical IoT'
+    a.isDemo ? 'Simulated Preview (BIS IS 10500)' : 'Simulated (Alert Engine)'
   ]);
 
   return {

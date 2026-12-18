@@ -1,4 +1,40 @@
 const { Threshold } = require('../models');
+const env = require('../config/env');
+
+const THRESHOLD_CACHE_TTL_MS = 15000;
+let activeThresholdsCache = {
+  items: null,
+  expiresAt: 0
+};
+
+function invalidateThresholdCache() {
+  activeThresholdsCache = { items: null, expiresAt: 0 };
+}
+
+/**
+ * Retrieve enabled thresholds using a short in-memory TTL cache in runtime environments.
+ * Disabled in test environments so direct DB fixture mutations take effect immediately.
+ */
+async function getActiveThresholds(forceRefresh = false) {
+  const now = Date.now();
+  if (
+    !env.isTest &&
+    !forceRefresh &&
+    Array.isArray(activeThresholdsCache.items) &&
+    now < activeThresholdsCache.expiresAt
+  ) {
+    return activeThresholdsCache.items;
+  }
+
+  const activeThresholds = await Threshold.find({ enabled: true }).lean();
+  if (!env.isTest) {
+    activeThresholdsCache = {
+      items: activeThresholds,
+      expiresAt: now + THRESHOLD_CACHE_TTL_MS
+    };
+  }
+  return activeThresholds;
+}
 
 /**
  * Parameters evaluated by the JalDrishti water-quality system
@@ -118,8 +154,10 @@ function evaluateReading(reading, thresholdsList = []) {
  * @param {Object} reading - Reading document or data object
  * @returns {Promise<Object>}
  */
-async function evaluateAndClassify(reading) {
-  const activeThresholds = await Threshold.find({ enabled: true });
+async function evaluateAndClassify(reading, thresholdsList = null) {
+  const activeThresholds = Array.isArray(thresholdsList)
+    ? thresholdsList
+    : await getActiveThresholds();
   return evaluateReading(reading, activeThresholds);
 }
 
@@ -128,7 +166,7 @@ async function evaluateAndClassify(reading) {
  * @returns {Promise<Array>}
  */
 async function getAllThresholds() {
-  return await Threshold.find().sort({ parameter: 1 });
+  return await Threshold.find().sort({ parameter: 1 }).lean();
 }
 
 /**
@@ -137,7 +175,7 @@ async function getAllThresholds() {
  * @returns {Promise<Object|null>}
  */
 async function getThresholdByParameter(parameter) {
-  return await Threshold.findOne({ parameter });
+  return await Threshold.findOne({ parameter }).lean();
 }
 
 /**
@@ -161,6 +199,7 @@ async function updateThreshold(parameter, updateData) {
   if (userId) threshold.updatedBy = userId;
 
   await threshold.save();
+  invalidateThresholdCache();
   return threshold;
 }
 
@@ -168,6 +207,8 @@ module.exports = {
   MONITORED_PARAMETERS,
   evaluateReading,
   evaluateAndClassify,
+  getActiveThresholds,
+  invalidateThresholdCache,
   getAllThresholds,
   getThresholdByParameter,
   updateThreshold

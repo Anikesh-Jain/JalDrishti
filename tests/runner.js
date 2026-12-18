@@ -4,7 +4,7 @@
  * Master orchestrator executing all 18 automated test suites:
  * 1.  Authentication & Credential Security
  * 2.  Authorization & Role-Based Access Control (RBAC)
- * 3.  Sensor Telemetry Ingestion & Boundary Defense
+ * 3.  Telemetry Validation & Hardware Removal
  * 4.  Threshold Evaluation Engine
  * 5.  Alert Lifecycle & Deduplication
  * 6.  Notification Engine & SMS Dispatch
@@ -20,7 +20,7 @@
  * 16. Full Multi-User Integration Workflow
  * 17. User Management & Account Deletion Safeguards
  * 18. Contact Us & Inquiry Response Management
- * 19. Hardware & Device Onboarding
+ * 19. Simulation Engine, Auto-Scheduler & Management APIs
  */
 
 const { TestContext } = require('./testContext');
@@ -42,7 +42,7 @@ const { runFrontendSuite } = require('./frontend.test');
 const { runFullIntegrationSuite } = require('./fullIntegration.test');
 const { runUserManagementSuite } = require('./userManagement.test');
 const { runContactInquiriesSuite } = require('./contactInquiries.test');
-const { runHardwareSuite } = require('./hardware.test');
+const { runSimulationSuite } = require('./simulation.test');
 
 async function main() {
   console.log('================================================================================');
@@ -69,7 +69,7 @@ async function main() {
     runFullIntegrationSuite,
     runUserManagementSuite,
     runContactInquiriesSuite,
-    runHardwareSuite
+    runSimulationSuite
   ];
 
   const results = [];

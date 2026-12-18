@@ -39,6 +39,34 @@ const env = {
   IMAGE_MAX_SIZE_BYTES: parseInt(process.env.IMAGE_MAX_SIZE_BYTES, 10) || 5 * 1024 * 1024,
   RATE_LIMIT_IMAGE_WINDOW_MS: parseInt(process.env.RATE_LIMIT_IMAGE_WINDOW_MS, 10) || 15 * 60 * 1000,
   RATE_LIMIT_IMAGE_MAX: parseInt(process.env.RATE_LIMIT_IMAGE_MAX, 10) || 20,
+  // Software-Only Water-Quality Simulation & Scheduler Configuration (Phase 2)
+  SIMULATION_ENABLED: process.env.SIMULATION_ENABLED === 'false' ? false : true,
+  SIMULATION_ALLOW_IN_TEST: process.env.SIMULATION_ALLOW_IN_TEST === 'true',
+  SIMULATION_INTERVAL_MS: (() => {
+    const parsed = parseInt(process.env.SIMULATION_INTERVAL_MS, 10);
+    return Number.isFinite(parsed) && parsed >= 1000 ? parsed : 30000;
+  })(),
+  SIMULATION_BACKFILL_HOURS: (() => {
+    const parsed = parseInt(process.env.SIMULATION_BACKFILL_HOURS, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 6;
+  })(),
+  SIMULATION_BACKFILL_STEP_MINUTES: (() => {
+    const parsed = parseInt(process.env.SIMULATION_BACKFILL_STEP_MINUTES, 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 15;
+  })(),
+  SIMULATION_RETENTION_DAYS: (() => {
+    const parsed = parseInt(process.env.SIMULATION_RETENTION_DAYS, 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 30;
+  })(),
+  SIMULATION_MAX_READINGS_PER_NODE: (() => {
+    const parsed = parseInt(process.env.SIMULATION_MAX_READINGS_PER_NODE, 10);
+    return Number.isFinite(parsed) && parsed >= 100 ? parsed : 10000;
+  })(),
+  SIMULATION_RETENTION_CHECK_INTERVAL_MS: (() => {
+    const parsed = parseInt(process.env.SIMULATION_RETENTION_CHECK_INTERVAL_MS, 10);
+    return Number.isFinite(parsed) && parsed >= 10000 ? parsed : 60 * 60 * 1000;
+  })(),
+  isTest: process.env.NODE_ENV === 'test' || Boolean(process.env.TEST_MONGODB_URI),
   isProduction: process.env.NODE_ENV === 'production',
   isDevelopment: process.env.NODE_ENV !== 'production'
 };
