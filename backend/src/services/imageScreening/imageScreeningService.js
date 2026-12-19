@@ -43,7 +43,10 @@ class ImageScreeningService {
   }
 
   /**
-   * Resolve active vision provider
+   * Resolve active vision provider.
+   * Uses real Gemini Vision whenever valid credentials are configured.
+   * When credentials are missing, falls back to clearly labelled simulated screening mode
+   * so academic/presentation demos continue to work without exposing or requiring API keys.
    * @returns {Object} Active provider instance
    */
   getProvider() {
@@ -53,33 +56,46 @@ class ImageScreeningService {
 
     const providerType = (env.AI_SCREENING_PROVIDER || 'gemini').toLowerCase();
 
-    // Mock provider is strictly prohibited as default in production
     if (providerType === 'mock') {
-      if (env.isProduction) {
-        console.warn('[SECURITY WARNING] Mock vision provider requested in production environment! Forcing hosted provider.');
-        return this.hostedProvider;
-      }
       return this.mockProvider;
     }
 
-    return this.hostedProvider;
+    if (this.hostedProvider.isAvailable()) {
+      return this.hostedProvider;
+    }
+
+    return this.mockProvider;
+  }
+
+  /**
+   * Determine whether the given provider is the simulated fallback.
+   * @param {Object} provider
+   * @returns {boolean}
+   */
+  isSimulatedProvider(provider) {
+    return provider === this.mockProvider || provider?.name === 'mock-vision';
   }
 
   /**
    * Retrieve operational status of the vision screening system
-   * @returns {Object} { available: boolean, provider: string, model: string, message: string }
+   * @returns {Object} { available: boolean, mode: string, isSimulated: boolean, provider: string, model: string, message: string }
    */
   getStatus() {
     const provider = this.getProvider();
     const available = typeof provider.isAvailable === 'function' ? provider.isAvailable() : true;
+    const isSimulated = this.isSimulatedProvider(provider);
 
     return {
       available,
+      mode: isSimulated ? 'simulated' : 'live',
+      isSimulated,
       provider: provider.name || 'unknown',
       model: provider.model || env.AI_SCREENING_MODEL,
-      message: available
-        ? 'AI Water Image Screening service is online.'
-        : 'AI Water Image Screening is currently unavailable. Hosted vision credentials are not configured in this academic environment.'
+      message: !available
+        ? 'AI Water Image Screening is currently unavailable. Hosted vision credentials are not configured in this academic environment.'
+        : isSimulated
+        ? 'Simulated Screening Mode active: Gemini API key is not configured, so visual classifications are simulated for demonstration. Results are advisory only and cannot prove water is safe to drink.'
+        : 'AI Water Image Screening service is online (Gemini Vision).'
     };
   }
 
@@ -209,6 +225,8 @@ class ImageScreeningService {
       timestamp: new Date()
     });
 
+    const isSimulated = this.isSimulatedProvider(provider);
+
     // Return sanitized result contract
     return {
       id: imageCheckRecord._id,
@@ -216,6 +234,10 @@ class ImageScreeningService {
       confidence: imageCheckRecord.confidence,
       advisory: imageCheckRecord.advisory,
       isWaterImage: imageCheckRecord.isWaterImage,
+      provider: provider.name || 'unknown',
+      model: provider.model || env.AI_SCREENING_MODEL,
+      mode: isSimulated ? 'simulated' : 'live',
+      isSimulated,
       timestamp: imageCheckRecord.timestamp
     };
   }

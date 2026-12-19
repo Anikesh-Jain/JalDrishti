@@ -82,7 +82,7 @@ class MockVisionProvider {
       return {
         result: 'Rejected',
         confidence: 95.0,
-        advisory: 'The uploaded image does not appear to contain a water sample or open water body. Please submit a well-lit photo of water in a clear container.',
+        advisory: '[Simulated Screening] The uploaded image does not appear to contain a water sample or open water body. Please submit a well-lit photo of water in a clear container. Advisory only; visual screening cannot confirm water is safe for drinking.',
         isWaterImage: false,
         provider: this.name,
         model: this.model
@@ -97,12 +97,16 @@ class MockVisionProvider {
       fname.includes('murky') ||
       fname.includes('muddy') ||
       fname.includes('unsafe') ||
-      fname.includes('turbid')
+      fname.includes('turbid') ||
+      fname.includes('dirty') ||
+      fname.includes('brown') ||
+      fname.includes('polluted') ||
+      fname.includes('sewage')
     ) {
       return {
         result: 'Unsafe',
         confidence: 88.5,
-        advisory: 'Visual screening indicates noticeable turbidity, discoloration, or suspended particulate matter. Further laboratory testing is strongly advised before domestic consumption or use.',
+        advisory: '[Simulated Screening] Visual screening indicates noticeable turbidity, discoloration, or suspended particulate matter. Advisory only: visual screening cannot confirm drinking-water safety; laboratory or sensor testing is required.',
         isWaterImage: true,
         provider: this.name,
         model: this.model
@@ -113,7 +117,7 @@ class MockVisionProvider {
     return {
       result: 'Safe',
       confidence: 92.5,
-      advisory: 'Visual screening indicates clear water sample with no visible suspended particulate matter or discoloration. Note: Visual screening cannot verify chemical or microbiological potability; laboratory testing is recommended.',
+      advisory: '[Simulated Screening] Visual screening indicates a clear water sample with no visible suspended particulate matter or discoloration. Advisory only: an image cannot prove water is safe for drinking; laboratory or sensor testing is required.',
       isWaterImage: true,
       provider: this.name,
       model: this.model

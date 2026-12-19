@@ -248,14 +248,15 @@ async function runAiScreeningSuite() {
     const legacyProvider = new HostedVisionProvider({ apiKey: 'test-key', model: 'gemini-2.5-flash' });
 
     ctx.assert(
-      statusBefore.model === 'gemini-3.8-flash' &&
+      statusBefore.available === true &&
+      imageScreeningService.hostedProvider.model === 'gemini-3.8-flash' &&
       defaultProvider.model === 'gemini-3.8-flash' &&
       prefixedProvider.model === 'gemini-3.8-flash' &&
       legacyProvider.model === 'gemini-3.8-flash',
       '12.15 Image screening service selects gemini-3.8-flash and normalizes model prefixes/legacy overrides'
     );
 
-    // 12.16 Unconfigured hosted vision provider returns HTTP 503
+    // 12.16 Unconfigured hosted vision provider returns HTTP 503 when explicitly injected
     const unconfiguredHosted = new HostedVisionProvider({ apiKey: '' });
     imageScreeningService.setAdapter(unconfiguredHosted);
     const hostedRes = await ctx.makeRequest({
@@ -270,6 +271,39 @@ async function runAiScreeningSuite() {
     ctx.assert(
       hostedRes.statusCode === 503,
       '12.16 Hosted vision provider safely returns HTTP 503 when live API key is unconfigured'
+    );
+
+    // 12.17 Automatic simulated fallback when Gemini credentials are missing (no-key presentation mode)
+    const noKeyService = new imageScreeningService.ImageScreeningService();
+    noKeyService.hostedProvider = new HostedVisionProvider({ apiKey: '' });
+    const noKeyStatus = noKeyService.getStatus();
+    const noKeyClear = await noKeyService.screenImage({
+      imageBuffer: validJpeg,
+      mimeType: 'image/jpeg',
+      filename: 'clear_sample.jpg',
+      userId: citizenA._id
+    });
+    const noKeyMuddy = await noKeyService.screenImage({
+      imageBuffer: validJpeg,
+      mimeType: 'image/jpeg',
+      filename: 'muddy_water_sample.jpg',
+      userId: citizenA._id
+    });
+    if (noKeyClear?.id) createdRecordIds.push(noKeyClear.id);
+    if (noKeyMuddy?.id) createdRecordIds.push(noKeyMuddy.id);
+
+    ctx.assert(
+      noKeyStatus.available === true &&
+      noKeyStatus.mode === 'simulated' &&
+      noKeyStatus.isSimulated === true &&
+      noKeyClear.result === 'Safe' &&
+      noKeyClear.isSimulated === true &&
+      noKeyClear.advisory.includes('[Simulated Screening]') &&
+      noKeyMuddy.result === 'Unsafe' &&
+      noKeyMuddy.isSimulated === true &&
+      noKeyMuddy.advisory.includes('[Simulated Screening]') &&
+      noKeyClear.advisory.toLowerCase().includes('laboratory'),
+      '12.17 No-key scenario falls back cleanly to labelled Simulated Screening (clear=Safe, muddy=Unsafe) with advisory disclaimer'
     );
 
   } finally {
