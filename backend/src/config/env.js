@@ -66,6 +66,12 @@ const env = {
     const parsed = parseInt(process.env.SIMULATION_RETENTION_CHECK_INTERVAL_MS, 10);
     return Number.isFinite(parsed) && parsed >= 10000 ? parsed : 60 * 60 * 1000;
   })(),
+  DEMO_MODE_DEFAULT: (() => {
+    const inTest = process.env.NODE_ENV === 'test' || Boolean(process.env.TEST_MONGODB_URI);
+    if (process.env.DEMO_MODE_DEFAULT === 'false') return false;
+    if (process.env.DEMO_MODE_DEFAULT === 'true') return true;
+    return !inTest;
+  })(),
   isTest: process.env.NODE_ENV === 'test' || Boolean(process.env.TEST_MONGODB_URI),
   isProduction: process.env.NODE_ENV === 'production',
   isDevelopment: process.env.NODE_ENV !== 'production'

@@ -82,6 +82,7 @@ export default function CitizenTrendsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isDemo, setIsDemo] = useState(true);
+  const [isShowcaseMode, setIsShowcaseMode] = useState(false);
 
   useEffect(() => {
     if (initialParamNode && initialParamNode !== selectedStation) {
@@ -106,6 +107,7 @@ export default function CitizenTrendsPage() {
             setSelectedStation((prev) => (res.data.some((s) => s.nodeId === prev) ? prev : res.data[0].nodeId));
           }
           setIsDemo(false);
+          setIsShowcaseMode(Boolean(res.demoMode));
         } else if (mounted) {
           setStations(DEMO_STATIONS);
           if (!initialParamNode) {
@@ -241,6 +243,7 @@ export default function CitizenTrendsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const hasParamData = (key) => readings.some((r) => typeof r[key] === 'number' && Number.isFinite(r[key]));
@@ -255,6 +258,8 @@ export default function CitizenTrendsPage() {
           message={
             isDemo
               ? `Simulated Historical Preview: Viewing calibrated 4-parameter curves for ${currentStationObj?.name || selectedStation}.`
+              : isShowcaseMode
+              ? `Live Software Simulation Trends (Isolated Demo Showcase): Displaying 30-day & real-time 30s simulated curves for ${currentStationObj?.name || selectedStation} (${selectedStation}).`
               : `Live Software Simulation Trends: Displaying stored simulated readings for ${currentStationObj?.name || selectedStation} (${selectedStation}).`
           }
         />

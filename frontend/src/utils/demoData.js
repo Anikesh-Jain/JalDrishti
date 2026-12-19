@@ -108,9 +108,9 @@ export const DEMO_STATIONS = [
     name: 'Station 3 — Khan River Diversion Canal',
     stationType: 'River Canal',
     isVirtual: true,
-    activeScenario: 'normal',
+    activeScenario: 'industrial_effluent',
     status: 'Online',
-    overallStatus: 'Caution',
+    overallStatus: 'Unsafe',
     location: {
       latitude: 22.7625,
       longitude: 75.8412,
@@ -187,19 +187,20 @@ export const DEMO_LATEST_READINGS_BY_NODE = {
     nodeId: 'NODE-03-KHAN-RIVER-DIV',
     nodeName: 'Station 3 — Khan River Diversion Canal',
     timestamp: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
-    pH: 8.20,
-    turbidity: 5.65, // Exceeds 5.0 NTU limit (Active Critical Warning)
-    tds: 485,        // Elevated, approaching 500 ppm desirable ceiling
-    temperature: 26.2,
-    overallStatus: 'Caution',
+    pH: 9.15,
+    turbidity: 8.65, // Exceeds 5.0 NTU limit (Active Critical Breach)
+    tds: 775,        // Exceeds 500 ppm limit (Active High Breach)
+    temperature: 30.8,
+    overallStatus: 'Unsafe',
+    scenario: 'industrial_effluent',
     nodeStatus: 'Online',
     isDemo: true,
     location: DEMO_STATIONS[2].location,
     parameters: {
-      pH: { value: 8.20, unit: '', status: 'Safe', minimum: 6.5, maximum: 8.5 },
-      turbidity: { value: 5.65, unit: 'NTU', status: 'High', minimum: 0.0, maximum: 5.0 },
-      tds: { value: 485, unit: 'ppm', status: 'Caution', minimum: 0.0, maximum: 500.0 },
-      temperature: { value: 26.2, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
+      pH: { value: 9.15, unit: '', status: 'High', minimum: 6.5, maximum: 8.5 },
+      turbidity: { value: 8.65, unit: 'NTU', status: 'High', minimum: 0.0, maximum: 5.0 },
+      tds: { value: 775, unit: 'ppm', status: 'High', minimum: 0.0, maximum: 500.0 },
+      temperature: { value: 30.8, unit: '°C', status: 'Safe', minimum: 10.0, maximum: 40.0 }
     }
   },
   'NODE-04-SIRPUR-WETLAND': {
@@ -241,19 +242,19 @@ export const DEMO_ALERTS = [
     nodeId: 'NODE-03-KHAN-RIVER-DIV',
     station: 'Station 3 — Khan River Diversion Canal',
     parameter: 'turbidity',
-    value: 5.65,
-    measuredValue: 5.65,
+    value: 8.65,
+    measuredValue: 8.65,
     thresholdLimit: 5.0,
     thresholdMax: 5.0,
     thresholdMin: 0.0,
     direction: 'HIGH',
-    severity: 'Critical',
+    severity: 'High',
     status: 'Active',
     title: 'TURBIDITY Threshold Breach',
-    message: 'Turbidity measured 5.65 NTU, exceeding the BIS IS 10500 permissible limit of ≤ 5.0 NTU. Micro-particle cloudiness detected.',
-    timestamp: new Date(Date.now() - 75 * 60 * 1000).toISOString(),
-    lastBreachedAt: new Date(Date.now() - 75 * 60 * 1000).toISOString(),
-    breachCount: 3,
+    message: 'Turbidity measured 8.65 NTU, exceeding the BIS IS 10500 permissible limit of ≤ 5.0 NTU. Industrial effluent plume detected.',
+    timestamp: new Date(Date.now() - 90 * 60 * 1000).toISOString(),
+    lastBreachedAt: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
+    breachCount: 9,
     isDemo: true
   },
   {
@@ -262,19 +263,19 @@ export const DEMO_ALERTS = [
     nodeId: 'NODE-03-KHAN-RIVER-DIV',
     station: 'Station 3 — Khan River Diversion Canal',
     parameter: 'tds',
-    value: 485,
-    measuredValue: 485,
+    value: 775,
+    measuredValue: 775,
     thresholdLimit: 500,
     thresholdMax: 500,
     thresholdMin: 0,
     direction: 'HIGH',
-    severity: 'Warning',
+    severity: 'High',
     status: 'Active',
-    title: 'TDS Elevated Advisory',
-    message: 'Total Dissolved Solids elevated to 485 ppm, approaching the 500 ppm desirable ceiling. Municipal filtration monitored.',
-    timestamp: new Date(Date.now() - 150 * 60 * 1000).toISOString(),
-    lastBreachedAt: new Date(Date.now() - 150 * 60 * 1000).toISOString(),
-    breachCount: 2,
+    title: 'TDS Threshold Breach',
+    message: 'Total Dissolved Solids measured 775 ppm, exceeding the 500 ppm permissible ceiling. Filtration intervention required.',
+    timestamp: new Date(Date.now() - 90 * 60 * 1000).toISOString(),
+    lastBreachedAt: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
+    breachCount: 9,
     isDemo: true
   },
   {
@@ -475,10 +476,10 @@ export function getDemoHistoricalReadings({ nodeId = 'NODE-01-INDORE-WARD12', ti
   const isNode4 = nodeId === 'NODE-04-SIRPUR-WETLAND';
 
   // Base parameters per station
-  const basePh = isNode3 ? 8.18 : isNode2 ? 7.18 : isNode4 ? 7.45 : 7.35;
-  const baseTds = isNode3 ? 480 : isNode2 ? 310 : isNode4 ? 220 : 245;
-  const baseTurbidity = isNode3 ? 5.4 : isNode2 ? 2.15 : isNode4 ? 1.80 : 1.42;
-  const baseTemp = isNode3 ? 25.8 : isNode2 ? 24.5 : isNode4 ? 22.9 : 23.8;
+  const basePh = isNode3 ? 9.15 : isNode2 ? 7.18 : isNode4 ? 7.45 : 7.35;
+  const baseTds = isNode3 ? 775 : isNode2 ? 310 : isNode4 ? 220 : 245;
+  const baseTurbidity = isNode3 ? 8.65 : isNode2 ? 2.15 : isNode4 ? 1.80 : 1.42;
+  const baseTemp = isNode3 ? 30.8 : isNode2 ? 24.5 : isNode4 ? 22.9 : 23.8;
 
   let pointsCount = 24;
   let intervalMs = 60 * 60 * 1000; // 1 hour for 24H
@@ -516,9 +517,9 @@ export function getDemoHistoricalReadings({ nodeId = 'NODE-01-INDORE-WARD12', ti
     const turbidity = Number(Math.max(0.4, baseTurbidity + turbidityNoise).toFixed(2));
     const temperature = Number(Math.max(16, baseTemp + tempOffset + ((i % 2) - 0.5) * 0.3).toFixed(1));
 
-    const isBreach = turbidity > 5.0 || pH < 6.5 || pH > 8.5;
-    const isCaution = tds > 500 || temperature > 35.0 || isBreach;
-    const overallStatus = isBreach ? 'Caution' : isCaution ? 'Caution' : 'Safe';
+    const isBreach = turbidity > 5.0 || pH < 6.5 || pH > 8.5 || tds > 500 || temperature > 40.0;
+    const isCaution = temperature > 35.0;
+    const overallStatus = isBreach ? 'Unsafe' : isCaution ? 'Caution' : 'Safe';
 
     const timeLabel = normalizedRange === '24H'
       ? timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

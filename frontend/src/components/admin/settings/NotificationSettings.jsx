@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Card from '../../common/Card';
 import Button from '../../common/Button';
 import Badge from '../../common/Badge';
 import SettingField from './SettingField';
+import api from '../../../services/api';
 
 /**
  * JalDrishti Phase 20: NotificationSettings Component
@@ -23,6 +24,26 @@ export default function NotificationSettings({
   const [recipientInput, setRecipientInput] = useState('');
   const [localError, setLocalError] = useState(null);
   const [savedLocally, setSavedLocally] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(true);
+  const [logsDemoMode, setLogsDemoMode] = useState(false);
+
+  const loadNotificationLogs = useCallback(async () => {
+    setLogsLoading(true);
+    try {
+      const res = await api.notifications.getAll({ limit: 20 });
+      setAuditLogs(Array.isArray(res?.notifications) ? res.notifications : []);
+      setLogsDemoMode(Boolean(res?.demoMode));
+    } catch {
+      setAuditLogs([]);
+    } finally {
+      setLogsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotificationLogs();
+  }, [loadNotificationLogs]);
 
   // Sync state whenever persisted config loads from backend
   useEffect(() => {
@@ -307,6 +328,74 @@ export default function NotificationSettings({
             </div>
           </div>
         </form>
+      </Card>
+
+      {/* Dispatch Audit Log Card */}
+      <Card
+        title={
+          <div className="flex items-center gap-2">
+            <span>Alert Notification Dispatch Log</span>
+            {logsDemoMode && <Badge variant="caution" size="sm">Demo Showcase</Badge>}
+          </div>
+        }
+        subtitle="Audit trail of automated SMS/early-warning dispatches triggered by threshold breaches."
+        headerAction={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadNotificationLogs}
+            isLoading={logsLoading}
+          >
+            Refresh Log
+          </Button>
+        }
+      >
+        {logsLoading ? (
+          <div className="py-8 text-center text-xs text-slate-500">Loading notification audit records...</div>
+        ) : auditLogs.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-500">
+            No notification dispatch records recorded yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs text-left divide-y divide-slate-200">
+              <thead className="bg-slate-50 text-slate-600 font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3">Timestamp</th>
+                  <th className="py-2.5 px-3">Station</th>
+                  <th className="py-2.5 px-3">Message</th>
+                  <th className="py-2.5 px-3">Recipient</th>
+                  <th className="py-2.5 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {auditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50/70">
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                      {log.timestamp ? new Date(log.timestamp).toLocaleString() : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-800 whitespace-nowrap">
+                      {log.alertId?.nodeId || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-700 max-w-md">{log.message}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
+                      {log.recipient} ({log.provider || 'mock'})
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap">
+                      <Badge
+                        variant={log.deliveryStatus === 'Failed' ? 'unsafe' : log.deliveryStatus === 'Pending' ? 'caution' : 'safe'}
+                        size="sm"
+                      >
+                        {log.deliveryStatus}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </div>
   );

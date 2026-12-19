@@ -21,6 +21,7 @@
  * 17. User Management & Account Deletion Safeguards
  * 18. Contact Us & Inquiry Response Management
  * 19. Simulation Engine, Auto-Scheduler & Management APIs
+ * 20. Isolated Demo Showcase Mode (3 Green + 1 Red Breach)
  */
 
 const { TestContext } = require('./testContext');
@@ -43,6 +44,7 @@ const { runFullIntegrationSuite } = require('./fullIntegration.test');
 const { runUserManagementSuite } = require('./userManagement.test');
 const { runContactInquiriesSuite } = require('./contactInquiries.test');
 const { runSimulationSuite } = require('./simulation.test');
+const { runDemoModeSuite } = require('./demoMode.test');
 
 async function main() {
   console.log('================================================================================');
@@ -69,7 +71,8 @@ async function main() {
     runFullIntegrationSuite,
     runUserManagementSuite,
     runContactInquiriesSuite,
-    runSimulationSuite
+    runSimulationSuite,
+    runDemoModeSuite
   ];
 
   const results = [];

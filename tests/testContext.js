@@ -16,6 +16,10 @@ const mongoose = require(path.resolve(__dirname, '../backend/node_modules/mongoo
 const bcrypt = require(path.resolve(__dirname, '../backend/node_modules/bcryptjs'));
 const jwt = require(path.resolve(__dirname, '../backend/node_modules/jsonwebtoken'));
 
+if (!process.env.NODE_ENV) {
+  process.env.NODE_ENV = 'test';
+}
+
 dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });
 
 const app = require('../backend/src/app');

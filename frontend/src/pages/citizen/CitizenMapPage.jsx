@@ -31,6 +31,7 @@ export default function CitizenMapPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isDemo, setIsDemo] = useState(true);
+  const [isShowcaseMode, setIsShowcaseMode] = useState(false);
 
   const loadMapData = async () => {
     try {
@@ -65,6 +66,7 @@ export default function CitizenMapPage() {
         setReadingsByNode(perNodeMap);
         setActiveAlerts(Array.isArray(alertsRes?.data) ? alertsRes.data : []);
         setIsDemo(false);
+        setIsShowcaseMode(Boolean(nodesRes.demoMode));
       } else {
         setReadingsByNode(DEMO_LATEST_READINGS_BY_NODE);
         setActiveAlerts(
@@ -73,6 +75,7 @@ export default function CitizenMapPage() {
             : DEMO_ALERTS.filter((a) => a.status === 'Active')
         );
         setIsDemo(true);
+        setIsShowcaseMode(false);
       }
 
       setNodes(effectiveNodes);
@@ -89,6 +92,8 @@ export default function CitizenMapPage() {
 
   useEffect(() => {
     loadMapData();
+    const timer = setInterval(loadMapData, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   const handleRefresh = () => {
@@ -117,6 +122,8 @@ export default function CitizenMapPage() {
           message={
             isDemo
               ? 'Simulated Station Map Preview: Displaying calibrated baseline readings across the 4 virtual Indore stations.'
+              : isShowcaseMode
+              ? 'Live Software-Simulated Station Map (Isolated Demo Showcase): Showing 3 Safe (Green) stations and 1 Active Threshold Breach (Red) at NODE-03-KHAN-RIVER-DIV.'
               : 'Live Software-Simulated Station Map: Showing latest backend-simulated readings (pH, turbidity, TDS, temperature) for each virtual Indore station.'
           }
         />

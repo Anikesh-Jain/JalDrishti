@@ -21,6 +21,7 @@ async function runSimulationSuite() {
     console.log('\n[SUITE 20: SIMULATION ENGINE & AUTO-SCHEDULER]');
 
     // Clean only test artifacts for deterministic simulation assertions
+    await models.DemoConfig.deleteMany({});
     await models.Reading.deleteMany({ nodeId: { $in: stationIds } });
     await models.Alert.deleteMany({ nodeId: { $in: stationIds } });
     await models.Notification.deleteMany({});

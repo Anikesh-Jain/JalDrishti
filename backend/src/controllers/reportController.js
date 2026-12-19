@@ -1,4 +1,5 @@
-const { Reading, Alert } = require('../models');
+const { Reading, Alert, DemoReading, DemoAlert } = require('../models');
+const demoService = require('../services/demoService');
 
 /**
  * JalDrishti Phase 21: Report Controller
@@ -64,6 +65,8 @@ function generateCsv(headers, rows) {
 const getReadingsReport = async (req, res, next) => {
   try {
     const { from, to, nodeId, limit, format } = req.query;
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveReadingModel = isDemoMode ? DemoReading : Reading;
 
     const filter = {};
 
@@ -102,7 +105,7 @@ const getReadingsReport = async (req, res, next) => {
       : 100;
 
     // 4. Query MongoDB (newest first, then sorted chronologically for tabular analysis)
-    const readings = await Reading.find(filter)
+    const readings = await ActiveReadingModel.find(filter)
       .sort({ timestamp: -1 })
       .limit(safeLimit)
       .lean();
@@ -117,7 +120,9 @@ const getReadingsReport = async (req, res, next) => {
       turbidity: typeof r.turbidity === 'number' ? r.turbidity : '',
       tds: typeof r.tds === 'number' ? r.tds : '',
       temperature: typeof r.temperature === 'number' ? r.temperature : '',
-      overallStatus: r.overallStatus || 'Safe'
+      overallStatus: r.overallStatus || 'Safe',
+      source: r.source || 'simulated',
+      isDemo: isDemoMode
     }));
 
     // 6. CSV Export Mode
@@ -155,6 +160,7 @@ const getReadingsReport = async (req, res, next) => {
     // 7. Standard JSON Report Response
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       reportType: 'Historical Sensor Readings',
       count: sanitizedReadings.length,
       limit: safeLimit,
@@ -190,6 +196,8 @@ const getReadingsReport = async (req, res, next) => {
 const getAlertsReport = async (req, res, next) => {
   try {
     const { from, to, nodeId, parameter, status, direction, limit, format } = req.query;
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveAlertModel = isDemoMode ? DemoAlert : Alert;
 
     const filter = {};
 
@@ -234,7 +242,7 @@ const getAlertsReport = async (req, res, next) => {
       : 100;
 
     // 4. Query MongoDB
-    const alerts = await Alert.find(filter)
+    const alerts = await ActiveAlertModel.find(filter)
       .sort({ timestamp: -1 })
       .limit(safeLimit)
       .lean();
@@ -251,7 +259,8 @@ const getAlertsReport = async (req, res, next) => {
       status: a.status,
       lastBreachedAt: a.lastBreachedAt ? new Date(a.lastBreachedAt).toISOString() : '',
       resolvedAt: a.resolvedAt ? new Date(a.resolvedAt).toISOString() : '',
-      breachCount: a.breachCount || 1
+      breachCount: a.breachCount || 1,
+      isDemo: isDemoMode
     }));
 
     // 6. CSV Export Mode
@@ -297,6 +306,7 @@ const getAlertsReport = async (req, res, next) => {
     // 7. Standard JSON Report Response
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       reportType: 'Alert History',
       count: sanitizedAlerts.length,
       limit: safeLimit,

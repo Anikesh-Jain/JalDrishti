@@ -181,7 +181,7 @@ export default function HomePage() {
     });
   }, [selectedStationId, selectedRange]);
 
-  const activeDemoAlert = DEMO_ALERTS.find((a) => a.nodeId === selectedStationId && !a.acknowledged);
+  const activeDemoAlert = DEMO_ALERTS.find((a) => a.nodeId === selectedStationId && a.status === 'Active');
 
   const parameterConfigs = {
     turbidity: {
@@ -748,7 +748,7 @@ export default function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {DEMO_STATIONS.map((st) => {
                 const isSelected = selectedStationId === st.nodeId;
-                const isAlertNode = st.nodeId === 'NODE-03-KHAN-RIVER-DIV' || st.overallStatus === 'Caution';
+                const isAlertNode = st.nodeId === 'NODE-03-KHAN-RIVER-DIV' || st.overallStatus === 'Unsafe' || st.overallStatus === 'Caution';
                 return (
                   <button
                     key={st.nodeId}
@@ -766,10 +766,10 @@ export default function HomePage() {
                       </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         isAlertNode
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
                           : 'bg-[#DDF8E8] text-[#15803D] border border-[#A7F3D0]'
                       }`}>
-                        {isAlertNode ? '⚠ Warning' : '● Safe'}
+                        {isAlertNode ? '● Unsafe Breach' : '● Safe'}
                       </span>
                     </div>
                     <div className="mt-2.5">
@@ -1051,19 +1051,19 @@ export default function HomePage() {
                 </div>
 
                 {activeDemoAlert ? (
-                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 space-y-2">
+                  <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
                       <span className="text-xs font-bold uppercase tracking-wide">
-                        {activeDemoAlert.severity} Severity Alert Triggered
+                        Active Threshold Breach
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed font-medium">
                       {activeDemoAlert.message}
                     </p>
-                    <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between text-[10px]">
+                    <div className="pt-2 border-t border-rose-200/80 flex items-center justify-between text-[10px]">
                       <span>Node: {activeDemoAlert.nodeId}</span>
-                      <span className="font-semibold text-amber-800">SMS &amp; Web Push Dispatched</span>
+                      <span className="font-semibold text-rose-800">Simulated Alert Audit Logged</span>
                     </div>
                   </div>
                 ) : (

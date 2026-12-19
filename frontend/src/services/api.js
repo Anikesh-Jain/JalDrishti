@@ -21,6 +21,9 @@ const resolveBaseUrl = () => {
 const BASE_URL = resolveBaseUrl();
 const TOKEN_KEY = 'jaldrishti_auth_token';
 
+// Coalesce concurrent identical GET requests (eliminates redundant mounts/header fetches)
+const inflightGetRequests = new Map();
+
 let activeToken = null;
 
 // Initialize activeToken from browser storage if present
@@ -105,39 +108,59 @@ async function request(endpoint, options = {}) {
     delete headers['Content-Type'];
   }
 
-  try {
-    const response = await fetch(url, config);
+  const method = (config.method || 'GET').toUpperCase();
+  const canCoalesce = method === 'GET' && !options.skipDedupe;
+  const inflightKey = canCoalesce ? `${url}::${token || 'anon'}` : null;
 
-    let data = null;
-    const contentType = response.headers.get('content-type');
-    if (contentType && contentType.includes('application/json')) {
-      data = await response.json();
-    } else {
-      data = await response.text();
-    }
-
-    if (!response.ok) {
-      const errorMessage =
-        (data && typeof data === 'object' && (data.error || data.message)) ||
-        (typeof data === 'string' && data) ||
-        `HTTP error ${response.status}`;
-
-      const error = new Error(errorMessage);
-      error.status = response.status;
-      error.data = data;
-      throw error;
-    }
-
-    return data;
-  } catch (err) {
-    if (err.status) {
-      throw err;
-    }
-    // Network or connection error (avoid logging secrets or sensitive URL query params)
-    const netErr = new Error(`Network error connecting to API: ${err.message}`);
-    netErr.status = 0;
-    throw netErr;
+  if (inflightKey && inflightGetRequests.has(inflightKey)) {
+    return inflightGetRequests.get(inflightKey);
   }
+
+  const execPromise = (async () => {
+    try {
+      const response = await fetch(url, config);
+
+      let data = null;
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        data = await response.text();
+      }
+
+      if (!response.ok) {
+        const errorMessage =
+          (data && typeof data === 'object' && (data.error || data.message)) ||
+          (typeof data === 'string' && data) ||
+          `HTTP error ${response.status}`;
+
+        const error = new Error(errorMessage);
+        error.status = response.status;
+        error.data = data;
+        throw error;
+      }
+
+      return data;
+    } catch (err) {
+      if (err.status) {
+        throw err;
+      }
+      // Network or connection error (avoid logging secrets or sensitive URL query params)
+      const netErr = new Error(`Network error connecting to API: ${err.message}`);
+      netErr.status = 0;
+      throw netErr;
+    } finally {
+      if (inflightKey) {
+        inflightGetRequests.delete(inflightKey);
+      }
+    }
+  })();
+
+  if (inflightKey) {
+    inflightGetRequests.set(inflightKey, execPromise);
+  }
+
+  return execPromise;
 }
 
 export const api = {
@@ -396,7 +419,10 @@ export const api = {
         method: 'POST',
         body: { scenario, triggerTick }
       }),
-    triggerTick: () => request('/simulation/tick', { method: 'POST' })
+    triggerTick: () => request('/simulation/tick', { method: 'POST' }),
+    getDemoStatus: () => request('/simulation/demo'),
+    resetDemo: () => request('/simulation/demo/reset', { method: 'POST' }),
+    toggleDemo: (enabled) => request('/simulation/demo/toggle', { method: 'POST', body: { enabled } })
   }
 };
 

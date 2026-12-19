@@ -1,6 +1,7 @@
-const { SensorNode, Reading } = require('../models');
+const { SensorNode, Reading, DemoReading } = require('../models');
 const simulationService = require('../services/simulationService');
 const simulationScheduler = require('../services/simulationScheduler');
+const demoService = require('../services/demoService');
 
 function formatSanitizedReading(reading) {
   if (!reading) return null;
@@ -77,12 +78,17 @@ async function fetchStationsWithLatestReadings() {
  */
 const getSimulationStatus = async (req, res, next) => {
   try {
+    const isDemoMode = await demoService.isDemoModeRequest(req);
     const schedulerStatus = simulationScheduler.getStatus();
-    const stations = await fetchStationsWithLatestReadings();
+    const [stations, demoSummary] = await Promise.all([
+      isDemoMode ? demoService.fetchDemoStationsWithLatestReadings() : fetchStationsWithLatestReadings(),
+      demoService.getDemoSummary()
+    ]);
     const scenarios = Object.values(simulationService.SCENARIO_DEFINITIONS);
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       data: {
         scheduler: {
           isRunning: schedulerStatus.isRunning,
@@ -97,6 +103,7 @@ const getSimulationStatus = async (req, res, next) => {
           lastError: schedulerStatus.lastError,
           startedAt: schedulerStatus.startedAt
         },
+        demoShowcase: demoSummary,
         stationCount: stations.length,
         stations,
         availableScenarios: scenarios
@@ -113,9 +120,13 @@ const getSimulationStatus = async (req, res, next) => {
  */
 const getSimulationStations = async (req, res, next) => {
   try {
-    const stations = await fetchStationsWithLatestReadings();
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const stations = isDemoMode
+      ? await demoService.fetchDemoStationsWithLatestReadings()
+      : await fetchStationsWithLatestReadings();
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       count: stations.length,
       data: stations
     });
@@ -157,17 +168,20 @@ const updateStationScenario = async (req, res, next) => {
       });
     }
 
+    const isDemoMode = await demoService.isDemoModeRequest(req);
     const shouldTriggerTick = triggerTick && existingStation.status === 'Online';
-    const result = await simulationService.setStationScenario(nodeId, scenario, {
-      triggerTick: shouldTriggerTick
-    });
+    const result = isDemoMode
+      ? await demoService.setDemoStationScenario(nodeId, scenario, { triggerTick: shouldTriggerTick })
+      : await simulationService.setStationScenario(nodeId, scenario, { triggerTick: shouldTriggerTick });
 
+    const ActiveReadingModel = isDemoMode ? DemoReading : Reading;
     const latestReading = result.tickResult?.reading
       ? result.tickResult.reading
-      : await Reading.findOne({ nodeId }).sort({ timestamp: -1 }).lean();
+      : await ActiveReadingModel.findOne({ nodeId }).sort({ timestamp: -1 }).lean();
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       message: result.isRecoveryAction
         ? `Station ${nodeId} switched to recovery toward normal baseline`
         : `Station ${nodeId} scenario updated to '${result.activeScenario}'`,
@@ -221,10 +235,80 @@ const triggerManualTick = async (req, res, next) => {
   }
 };
 
+/**
+ * Retrieve Isolated Demo Showcase status and 3-green / 1-red fleet breakdown.
+ * GET /api/simulation/demo (Admin only)
+ */
+const getDemoShowcaseStatus = async (req, res, next) => {
+  try {
+    const summary = await demoService.getDemoSummary();
+    return res.status(200).json({
+      success: true,
+      data: summary
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Reset Isolated Demo Showcase back to initial 3-green + 1-red (NODE-03-KHAN-RIVER-DIV) state.
+ * POST /api/simulation/demo/reset (Admin only)
+ */
+const resetDemoShowcase = async (req, res, next) => {
+  try {
+    const seedResult = await demoService.seedDemoScenario({
+      forceReset: true,
+      enabled: true
+    });
+    const summary = await demoService.getDemoSummary();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Demo showcase reset cleanly (3 Green Safe stations, 1 Red Breach at NODE-03-KHAN-RIVER-DIV)',
+      data: {
+        seed: seedResult,
+        demoShowcase: summary
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Enable or disable Isolated Demo Showcase Mode without altering production telemetry.
+ * POST /api/simulation/demo/toggle (Admin only)
+ */
+const toggleDemoShowcase = async (req, res, next) => {
+  try {
+    const { enabled } = req.body || {};
+    if (typeof enabled !== 'boolean') {
+      return res.status(400).json({
+        error: 'Request body must include boolean "enabled"'
+      });
+    }
+
+    const summary = await demoService.toggleDemoMode(enabled);
+    return res.status(200).json({
+      success: true,
+      message: enabled
+        ? 'Isolated Demo Showcase Mode enabled (production telemetry preserved)'
+        : 'Demo Showcase Mode disabled (switched back to standard telemetry collections)',
+      data: summary
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getSimulationStatus,
   getSimulationStations,
   getSimulationScenarios,
   updateStationScenario,
-  triggerManualTick
+  triggerManualTick,
+  getDemoShowcaseStatus,
+  resetDemoShowcase,
+  toggleDemoShowcase
 };

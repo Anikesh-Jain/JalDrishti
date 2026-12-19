@@ -1,5 +1,6 @@
-const { Reading, SensorNode } = require('../models');
+const { Reading, SensorNode, DemoReading } = require('../models');
 const thresholdService = require('../services/thresholdService');
+const demoService = require('../services/demoService');
 
 /**
  * Retrieve the latest available sensor reading with sanitized citizen-safe metadata.
@@ -8,12 +9,14 @@ const thresholdService = require('../services/thresholdService');
 const getLatestReading = async (req, res, next) => {
   try {
     const { nodeId } = req.query;
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveReadingModel = isDemoMode ? DemoReading : Reading;
     let reading = null;
 
     if (nodeId && typeof nodeId === 'string' && nodeId.trim()) {
       const normalizedNodeId = nodeId.trim().toUpperCase();
       const [latestDoc, nodeDoc] = await Promise.all([
-        Reading.findOne({ nodeId: normalizedNodeId })
+        ActiveReadingModel.findOne({ nodeId: normalizedNodeId })
           .sort({ timestamp: -1, createdAt: -1 })
           .lean(),
         SensorNode.findOne({ nodeId: normalizedNodeId })
@@ -24,6 +27,7 @@ const getLatestReading = async (req, res, next) => {
       if (!reading) {
         return res.status(200).json({
           success: true,
+          demoMode: isDemoMode,
           data: null,
           message: 'No sensor readings available'
         });
@@ -35,14 +39,14 @@ const getLatestReading = async (req, res, next) => {
       const registeredNodeIds = registeredNodes.map((n) => n.nodeId);
 
       if (registeredNodeIds.length > 0) {
-        reading = await Reading.findOne({ nodeId: { $in: registeredNodeIds } })
+        reading = await ActiveReadingModel.findOne({ nodeId: { $in: registeredNodeIds } })
           .sort({ timestamp: -1, createdAt: -1 })
           .lean();
       }
 
       // If no reading from registered nodes exists, only fall back to non-test readings
       if (!reading) {
-        reading = await Reading.findOne({
+        reading = await ActiveReadingModel.findOne({
           nodeId: { $nin: [/^NODE_SEC_/, /^NODE_TEST_/, /^NODE_ACT_/] }
         })
           .sort({ timestamp: -1, createdAt: -1 })
@@ -108,6 +112,7 @@ const getLatestReading = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       data: {
         id: reading._id.toString(),
         nodeId: reading.nodeId,
@@ -118,9 +123,12 @@ const getLatestReading = async (req, res, next) => {
         tds: reading.tds,
         temperature: reading.temperature,
         overallStatus: reading.overallStatus || evaluation?.overallStatus || 'Safe',
+        source: reading.source || 'simulated',
+        scenario: reading.scenario || 'normal',
+        isDemo: isDemoMode,
         timestamp: reading.timestamp || reading.createdAt,
         nodeStatus: node?.status || 'Online',
-        nodeLastSeen: node?.lastSeen || null,
+        nodeLastSeen: reading.timestamp || node?.lastSeen || null,
         parameters
       }
     });
@@ -142,6 +150,8 @@ const getLatestReading = async (req, res, next) => {
 const getHistoricalReadings = async (req, res, next) => {
   try {
     const { from, to, limit, nodeId } = req.query;
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveReadingModel = isDemoMode ? DemoReading : Reading;
 
     const filter = {};
 
@@ -180,7 +190,7 @@ const getHistoricalReadings = async (req, res, next) => {
       : 100;
 
     // Retrieve newest readings within the window, then sort chronologically ascending
-    const readings = await Reading.find(filter)
+    const readings = await ActiveReadingModel.find(filter)
       .sort({ timestamp: -1 })
       .limit(safeLimit)
       .lean();
@@ -191,6 +201,7 @@ const getHistoricalReadings = async (req, res, next) => {
     // 4. Return sanitized payload without internal credentials or hashes
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       count: readings.length,
       timeRange: {
         from: timestampFilter.$gte || null,
@@ -204,6 +215,9 @@ const getHistoricalReadings = async (req, res, next) => {
         tds: r.tds,
         temperature: r.temperature,
         overallStatus: r.overallStatus || 'Safe',
+        scenario: r.scenario || 'normal',
+        source: r.source || 'simulated',
+        isDemo: isDemoMode,
         timestamp: r.timestamp
       }))
     });
@@ -219,20 +233,29 @@ const getHistoricalReadings = async (req, res, next) => {
 const getSensorNodes = async (req, res, next) => {
   try {
     const includeLatest = req.query.includeLatest === 'true';
-    const nodes = await SensorNode.find()
-      .select('nodeId name stationType isVirtual location status lastSeen simulationProfile')
-      .lean();
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveReadingModel = isDemoMode ? DemoReading : Reading;
+
+    const [nodes, demoCfg] = await Promise.all([
+      SensorNode.find()
+        .select('nodeId name stationType isVirtual location status lastSeen simulationProfile')
+        .lean(),
+      isDemoMode ? demoService.getDemoConfig() : Promise.resolve(null)
+    ]);
 
     let latestByNode = null;
     if (includeLatest && nodes.length > 0) {
       const nodeIds = nodes.map((n) => n.nodeId);
-      const latestDocs = await Reading.aggregate([
+      const latestDocs = await ActiveReadingModel.aggregate([
         { $match: { nodeId: { $in: nodeIds } } },
         { $sort: { timestamp: -1, createdAt: -1 } },
         { $group: { _id: '$nodeId', doc: { $first: '$$ROOT' } } }
       ]);
       latestByNode = new Map(latestDocs.map((entry) => [entry._id, entry.doc]));
     }
+
+    const demoScenarios = demoCfg?.stationScenarios || {};
+    const demoTimestamps = demoCfg?.stationTimestamps || {};
 
     // Map each node to safe, sanitized format ensuring valid coordinates
     const sanitizedNodes = nodes.map((node) => {
@@ -242,13 +265,18 @@ const getSensorNodes = async (req, res, next) => {
         typeof lat === 'number' && !isNaN(lat) && lat >= -90 && lat <= 90 &&
         typeof lng === 'number' && !isNaN(lng) && lng >= -180 && lng <= 180;
 
+      const demoScenario = isDemoMode
+        ? (demoScenarios[node.nodeId] || demoService.DEFAULT_DEMO_SCENARIOS[node.nodeId] || 'normal')
+        : null;
+      const demoLastSeen = isDemoMode ? demoTimestamps[node.nodeId] : null;
+
       const base = {
         id: node._id.toString(),
         nodeId: node.nodeId,
         name: node.name,
         stationType: node.stationType || 'Virtual Station',
         isVirtual: node.isVirtual !== false,
-        activeScenario: node.simulationProfile?.activeScenario || 'normal',
+        activeScenario: isDemoMode ? demoScenario : (node.simulationProfile?.activeScenario || 'normal'),
         location: {
           latitude: hasValidCoords ? lat : null,
           longitude: hasValidCoords ? lng : null,
@@ -256,7 +284,8 @@ const getSensorNodes = async (req, res, next) => {
         },
         hasValidLocation: hasValidCoords,
         status: node.status || 'Unknown',
-        lastSeen: node.lastSeen || null
+        lastSeen: (isDemoMode ? (latestByNode?.get(node.nodeId)?.timestamp || demoLastSeen) : null) || node.lastSeen || null,
+        isDemo: isDemoMode
       };
 
       if (includeLatest) {
@@ -272,6 +301,7 @@ const getSensorNodes = async (req, res, next) => {
               overallStatus: latest.overallStatus || 'Safe',
               source: latest.source || 'simulated',
               scenario: latest.scenario || 'normal',
+              isDemo: isDemoMode,
               timestamp: latest.timestamp || latest.createdAt
             }
           : null;
@@ -282,6 +312,7 @@ const getSensorNodes = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       count: sanitizedNodes.length,
       data: sanitizedNodes
     });

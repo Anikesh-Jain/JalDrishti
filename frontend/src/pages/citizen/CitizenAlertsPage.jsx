@@ -27,7 +27,8 @@ export default function CitizenAlertsPage() {
     markAllAlertsAsRead,
     acknowledgeAlert,
     refreshAlerts,
-    isDemo
+    isDemo,
+    backendDemoMode
   } = useAlertContext();
   const isAdmin = user?.role === 'Admin';
 
@@ -151,6 +152,8 @@ export default function CitizenAlertsPage() {
           message={
             isDemo
               ? 'Simulated Alert Preview: Backend alert feed unreachable — showing sample threshold breach history across the 4 stations.'
+              : backendDemoMode
+              ? 'Live Software-Simulated Alert Engine (Isolated Demo Showcase): Active breach alerts reflect configured threshold crossings at NODE-03-KHAN-RIVER-DIV across pH, turbidity, TDS, and temperature without altering production alerts.'
               : 'Live Software-Simulated Alert Engine: Breach alerts reflect real backend threshold evaluations across pH, turbidity, TDS, and temperature. Outbound carrier SMS is disabled unless an external provider (Twilio) is configured.'
           }
         />
@@ -160,7 +163,7 @@ export default function CitizenAlertsPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Alerts &amp; Threshold Breaches</h1>
-              <DemoBadge text={isDemo ? 'Simulated Preview' : 'Simulated Engine'} />
+              <DemoBadge text={isDemo ? 'Simulated Preview' : backendDemoMode ? 'Demo Showcase Engine' : 'Simulated Engine'} />
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               Autonomous software threshold alerts filtered by station, parameter, severity, and lifecycle status

@@ -18,7 +18,11 @@ async function processEvaluatedReading(reading, options = {}) {
     sendNotifications = true,
     logPrefix = '[TelemetryPipeline]',
     precomputedEvaluation = null,
-    thresholds = null
+    thresholds = null,
+    ReadingModel = Reading,
+    AlertModel = undefined,
+    NotificationModel = undefined,
+    simulateNotificationDelivery = false
   } = options;
 
   let evaluation = precomputedEvaluation;
@@ -27,7 +31,7 @@ async function processEvaluatedReading(reading, options = {}) {
       evaluation = await thresholdService.evaluateAndClassify(reading, thresholds);
     }
     if (evaluation && evaluation.overallStatus && reading.overallStatus !== evaluation.overallStatus) {
-      await Reading.updateOne(
+      await ReadingModel.updateOne(
         { _id: reading._id },
         { $set: { overallStatus: evaluation.overallStatus } }
       );
@@ -40,7 +44,9 @@ async function processEvaluatedReading(reading, options = {}) {
   let alertsSummary = null;
   if (evaluateAlerts && evaluation) {
     try {
-      alertsSummary = await alertService.processReadingAlerts(reading, evaluation);
+      alertsSummary = await alertService.processReadingAlerts(reading, evaluation, {
+        AlertModel
+      });
     } catch (alertError) {
       console.warn(`${logPrefix} Alert lifecycle warning:`, alertError.message);
     }
@@ -54,7 +60,15 @@ async function processEvaluatedReading(reading, options = {}) {
     alertsSummary.created.length > 0
   ) {
     try {
-      notificationsSummary = await notificationService.handleNewAlerts(alertsSummary.created, reading);
+      notificationsSummary = await notificationService.handleNewAlerts(
+        alertsSummary.created,
+        reading,
+        {
+          NotificationModel,
+          simulateDelivery: simulateNotificationDelivery,
+          timestamp: reading?.timestamp ? new Date(reading.timestamp) : undefined
+        }
+      );
     } catch (notifError) {
       console.warn(`${logPrefix} Notification dispatch warning:`, notifError.message);
     }

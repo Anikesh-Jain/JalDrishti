@@ -32,4 +32,9 @@ router.post(
 // Trigger an immediate simulation cycle across all Online virtual stations
 router.post('/tick', simulationController.triggerManualTick);
 
+// Isolated Demo Showcase Management (Admin only)
+router.get('/demo', simulationController.getDemoShowcaseStatus);
+router.post('/demo/reset', simulationController.resetDemoShowcase);
+router.post('/demo/toggle', simulationController.toggleDemoShowcase);
+
 module.exports = router;

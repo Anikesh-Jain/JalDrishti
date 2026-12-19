@@ -1,6 +1,7 @@
 const env = require('../config/env');
 const { isConnected } = require('../config/db');
 const simulationService = require('./simulationService');
+const demoService = require('./demoService');
 
 /**
  * JalDrishti Software Simulation Auto-Scheduler
@@ -57,10 +58,16 @@ async function executeTick(options = {}) {
   state.isTickInProgress = true;
   const runPromise = (async () => {
     try {
-      const tickResult = await simulationService.runSimulationTick({
-        ...options,
-        shouldContinue: () => (state.isRunning || options.allowWhenStopped === true) && isConnected()
-      });
+      const useDemo = !options.forceStandardSimulation && await demoService.isDemoModeActive();
+      const tickResult = useDemo
+        ? await demoService.runDemoTick({
+            ...options,
+            shouldContinue: () => (state.isRunning || options.allowWhenStopped === true) && isConnected()
+          })
+        : await simulationService.runSimulationTick({
+            ...options,
+            shouldContinue: () => (state.isRunning || options.allowWhenStopped === true) && isConnected()
+          });
 
       if (!state.isRunning && options.allowWhenStopped !== true) {
         return { skipped: true, reason: 'stopped_during_tick', ...tickResult };
@@ -73,6 +80,7 @@ async function executeTick(options = {}) {
       state.lastError = null;
 
       if (
+        !useDemo &&
         state.isRunning &&
         isConnected() &&
         options.runRetention !== false &&
@@ -143,6 +151,8 @@ async function start(options = {}) {
   state.startupPromise = (async () => {
     try {
       await simulationService.initializeSimulation();
+      const demoInit = await demoService.initializeDemoMode();
+      const demoActive = Boolean(demoInit && demoInit.enabled);
 
       if (!state.isRunning || !isConnected()) {
         stop();
@@ -150,11 +160,13 @@ async function start(options = {}) {
         return;
       }
 
-      if (options.backfill !== false) {
+      if (!demoActive && options.backfill !== false) {
         const backfillSummary = await simulationService.backfillHistoricalReadings(options.backfillOptions || {});
         console.log(
           `[SimulationScheduler] Startup backfill ready (${backfillSummary.stationCount} stations, ${backfillSummary.insertedCount} added, ${backfillSummary.skippedSlots} existing slots preserved)`
         );
+      } else if (demoActive) {
+        console.log('[SimulationScheduler] Isolated Demo Showcase Mode active (production telemetry collections preserved)');
       }
 
       if (!state.isRunning || !isConnected()) {
@@ -163,7 +175,7 @@ async function start(options = {}) {
         return;
       }
 
-      if (options.retention !== false) {
+      if (!demoActive && options.retention !== false) {
         await simulationService.enforceRetentionPolicy();
         state.lastRetentionAt = new Date();
       }

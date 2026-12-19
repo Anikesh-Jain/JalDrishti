@@ -23,7 +23,8 @@ const env = require('../config/env');
  * @param {Object} evaluation - Evaluation results from thresholdService
  * @returns {Promise<Object>} Summary of created, maintained, and resolved alerts
  */
-async function processReadingAlerts(reading, evaluation) {
+async function processReadingAlerts(reading, evaluation, options = {}) {
+  const AlertModel = options.AlertModel || Alert;
   if (!reading || !reading.nodeId) {
     throw new Error('Reading with valid nodeId is required for alert processing');
   }
@@ -43,7 +44,7 @@ async function processReadingAlerts(reading, evaluation) {
   const readingId = reading._id;
 
   // Single indexed query for all Active alerts at this station (avoids 4-8 queries per reading)
-  const existingActiveAlerts = await Alert.find({ nodeId, status: 'Active' });
+  const existingActiveAlerts = await AlertModel.find({ nodeId, status: 'Active' });
 
   for (const [parameter, paramEval] of Object.entries(evaluation.parameters)) {
     // If threshold evaluation was not performed (missing/disabled config), skip
@@ -81,7 +82,7 @@ async function processReadingAlerts(reading, evaluation) {
       } else {
         // Create new active alert
         try {
-          const newAlert = await Alert.create({
+          const newAlert = await AlertModel.create({
             nodeId,
             readingId,
             parameter,
@@ -100,7 +101,7 @@ async function processReadingAlerts(reading, evaluation) {
         } catch (createErr) {
           // Concurrency safety: if duplicate key or race condition, find and update
           if (createErr.code === 11000) {
-            const raceAlert = await Alert.findOne({
+            const raceAlert = await AlertModel.findOne({
               nodeId,
               parameter,
               direction,
@@ -152,12 +153,13 @@ async function processReadingAlerts(reading, evaluation) {
  * @param {Object} filter - Optional query filter (e.g. nodeId, parameter)
  * @returns {Promise<Array>}
  */
-async function getActiveAlerts(filter = {}) {
+async function getActiveAlerts(filter = {}, options = {}) {
+  const AlertModel = options.AlertModel || Alert;
   const query = { status: 'Active' };
   if (filter.nodeId) query.nodeId = filter.nodeId.toUpperCase();
   if (filter.parameter) query.parameter = filter.parameter;
 
-  return await Alert.find(query)
+  return await AlertModel.find(query)
     .sort({ timestamp: -1 })
     .populate('readingId', 'pH turbidity tds temperature timestamp')
     .lean();
@@ -170,6 +172,7 @@ async function getActiveAlerts(filter = {}) {
  * @returns {Promise<Object>}
  */
 async function getAlertHistory(filter = {}, options = {}) {
+  const AlertModel = options.AlertModel || Alert;
   const query = { status: 'Resolved' };
   if (filter.nodeId) query.nodeId = filter.nodeId.toUpperCase();
   if (filter.parameter) query.parameter = filter.parameter;
@@ -179,13 +182,13 @@ async function getAlertHistory(filter = {}, options = {}) {
   const skip = (page - 1) * limit;
 
   const [alerts, total] = await Promise.all([
-    Alert.find(query)
+    AlertModel.find(query)
       .sort({ resolvedAt: -1, timestamp: -1 })
       .skip(skip)
       .limit(limit)
       .populate('readingId', 'pH turbidity tds temperature timestamp')
       .lean(),
-    Alert.countDocuments(query)
+    AlertModel.countDocuments(query)
   ]);
 
   return {
@@ -206,6 +209,7 @@ async function getAlertHistory(filter = {}, options = {}) {
  * @returns {Promise<Object>}
  */
 async function getAllAlerts(filter = {}, options = {}) {
+  const AlertModel = options.AlertModel || Alert;
   const query = {};
   if (filter.nodeId) query.nodeId = filter.nodeId.toUpperCase();
   if (filter.parameter) query.parameter = filter.parameter;
@@ -216,13 +220,13 @@ async function getAllAlerts(filter = {}, options = {}) {
   const skip = (page - 1) * limit;
 
   const [alerts, total] = await Promise.all([
-    Alert.find(query)
+    AlertModel.find(query)
       .sort({ timestamp: -1 })
       .skip(skip)
       .limit(limit)
       .populate('readingId', 'pH turbidity tds temperature timestamp')
       .lean(),
-    Alert.countDocuments(query)
+    AlertModel.countDocuments(query)
   ]);
 
   return {
@@ -241,8 +245,9 @@ async function getAllAlerts(filter = {}, options = {}) {
  * @param {string} id - MongoDB ObjectId
  * @returns {Promise<Object|null>}
  */
-async function getAlertById(id) {
-  return await Alert.findById(id)
+async function getAlertById(id, options = {}) {
+  const AlertModel = options.AlertModel || Alert;
+  return await AlertModel.findById(id)
     .populate('readingId', 'pH turbidity tds temperature timestamp')
     .populate('acknowledgedBy', 'name email role')
     .lean();

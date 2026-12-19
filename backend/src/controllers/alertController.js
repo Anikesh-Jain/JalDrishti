@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const alertService = require('../services/alertService');
+const demoService = require('../services/demoService');
+const { Alert, DemoAlert } = require('../models');
 
 /**
  * Controller for Alert querying and administration endpoints (Phase 9)
@@ -28,9 +30,15 @@ const getAlerts = async (req, res, next) => {
       filter.status = status.trim();
     }
 
-    const result = await alertService.getAllAlerts(filter, { page, limit });
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const result = await alertService.getAllAlerts(filter, {
+      page,
+      limit,
+      AlertModel: isDemoMode ? DemoAlert : Alert
+    });
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       data: result.alerts,
       pagination: result.pagination
     });
@@ -55,9 +63,13 @@ const getActiveAlerts = async (req, res, next) => {
       filter.parameter = parameter.trim();
     }
 
-    const alerts = await alertService.getActiveAlerts(filter);
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const alerts = await alertService.getActiveAlerts(filter, {
+      AlertModel: isDemoMode ? DemoAlert : Alert
+    });
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       count: alerts.length,
       data: alerts
     });
@@ -82,9 +94,15 @@ const getAlertHistory = async (req, res, next) => {
       filter.parameter = parameter.trim();
     }
 
-    const result = await alertService.getAlertHistory(filter, { page, limit });
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const result = await alertService.getAlertHistory(filter, {
+      page,
+      limit,
+      AlertModel: isDemoMode ? DemoAlert : Alert
+    });
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       data: result.alerts,
       pagination: result.pagination
     });
@@ -107,7 +125,10 @@ const getAlertById = async (req, res, next) => {
       });
     }
 
-    const alert = await alertService.getAlertById(id);
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const alert = await alertService.getAlertById(id, {
+      AlertModel: isDemoMode ? DemoAlert : Alert
+    });
     if (!alert) {
       return res.status(404).json({
         success: false,
@@ -117,6 +138,7 @@ const getAlertById = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       data: alert
     });
   } catch (error) {
@@ -138,8 +160,9 @@ const acknowledgeAlert = async (req, res, next) => {
       });
     }
 
-    const Alert = require('../models/Alert');
-    const alert = await Alert.findById(id);
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const ActiveAlertModel = isDemoMode ? DemoAlert : Alert;
+    const alert = await ActiveAlertModel.findById(id);
     if (!alert) {
       return res.status(404).json({
         success: false,
@@ -154,6 +177,7 @@ const acknowledgeAlert = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       message: 'Alert acknowledged successfully',
       data: alert
     });

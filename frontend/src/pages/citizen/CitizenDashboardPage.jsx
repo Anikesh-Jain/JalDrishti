@@ -114,6 +114,7 @@ export default function CitizenDashboardPage() {
   const [trendError, setTrendError] = useState(null);
   const [totalReadingsCount, setTotalReadingsCount] = useState(0);
   const [isDemoData, setIsDemoData] = useState(true);
+  const [isShowcaseMode, setIsShowcaseMode] = useState(false);
 
   const effectiveNodeId = selectedStationId === 'ALL'
     ? (stations[0]?.nodeId || 'NODE-01-INDORE-WARD12')
@@ -146,7 +147,7 @@ export default function CitizenDashboardPage() {
     try {
       const [nodesRes, alertsRes] = await Promise.all([
         api.sensor.getNodes({ includeLatest: true }).catch(() => null),
-        api.alerts.getAll({ limit: 50 }).catch(() => null)
+        api.alerts.getAll({ limit: 100 }).catch(() => null)
       ]);
 
       if (nodesRes?.data && Array.isArray(nodesRes.data) && nodesRes.data.length > 0) {
@@ -173,11 +174,13 @@ export default function CitizenDashboardPage() {
         setStations(nodesRes.data);
         setReadingsByNode(perNode);
         setIsDemoData(false);
+        setIsShowcaseMode(Boolean(nodesRes.demoMode));
         setAlertsList(alertsRes?.data && Array.isArray(alertsRes.data) ? alertsRes.data : []);
       } else {
         setStations(DEMO_STATIONS);
         setReadingsByNode(DEMO_LATEST_READINGS_BY_NODE);
         setIsDemoData(true);
+        setIsShowcaseMode(false);
         setAlertsList(alertsRes?.data && Array.isArray(alertsRes.data) ? alertsRes.data : DEMO_ALERTS);
       }
     } catch {
@@ -185,12 +188,23 @@ export default function CitizenDashboardPage() {
       setReadingsByNode(DEMO_LATEST_READINGS_BY_NODE);
       setAlertsList(DEMO_ALERTS);
       setIsDemoData(true);
+      setIsShowcaseMode(false);
     }
   }, []);
 
   useEffect(() => {
     loadFleetContext();
   }, [loadFleetContext]);
+
+  const prevLiveTsRef = React.useRef(null);
+  useEffect(() => {
+    const ts = liveReading?.timestamp;
+    if (!ts || liveReading?.isDemo) return;
+    if (prevLiveTsRef.current && prevLiveTsRef.current !== ts) {
+      loadFleetContext();
+    }
+    prevLiveTsRef.current = ts;
+  }, [liveReading?.timestamp, liveReading?.isDemo, loadFleetContext]);
 
   const effectiveReadingsByNode = useMemo(() => {
     if (!isDemoData && liveReading && liveReading.nodeId) {
@@ -233,7 +247,7 @@ export default function CitizenDashboardPage() {
         const historyRes = await api.sensor.getHistoricalReadings({
           nodeId: targetNodeId,
           from: fromDate,
-          limit: 100
+          limit: 200
         });
 
         if (!mounted) return;
@@ -322,6 +336,8 @@ export default function CitizenDashboardPage() {
           message={
             isDemoData
               ? 'Software Simulation Preview Active: Displaying calibrated fallback readings for 4 virtual Indore monitoring stations across pH, Turbidity, TDS, and Temperature.'
+              : isShowcaseMode
+              ? 'Live Software Simulation Active (Isolated Demo Showcase): Demonstrating 3 Safe stations and 1 Active Threshold Breach at NODE-03-KHAN-RIVER-DIV across 4 parameters without altering production data.'
               : 'Live Software Simulation Active: Receiving continuous 30-second simulated water-quality readings from the backend simulation engine across 4 virtual Indore stations.'
           }
         />
@@ -331,7 +347,7 @@ export default function CitizenDashboardPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Citizen Dashboard</h1>
-              <DemoBadge text="Simulated Telemetry" />
+              <DemoBadge text={isShowcaseMode ? 'Demo Showcase Mode' : 'Simulated Telemetry'} />
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               Software-simulated water quality monitoring and autonomous threshold tracking across Indore

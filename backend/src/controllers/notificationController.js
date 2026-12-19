@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const notificationConfigService = require('../services/notificationConfigService');
 const notificationService = require('../services/notificationService');
+const demoService = require('../services/demoService');
+const { Notification, DemoNotification } = require('../models');
 const { validateNotificationConfig } = require('../validators/notificationValidator');
 
 const VALID_DELIVERY_STATUSES = ['Sent', 'Failed', 'Pending'];
@@ -77,7 +79,12 @@ async function getNotifications(req, res, next) {
       filter.channel = channel.trim();
     }
 
-    const result = await notificationService.getNotifications(filter, { page, limit });
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const result = await notificationService.getNotifications(filter, {
+      page,
+      limit,
+      NotificationModel: isDemoMode ? DemoNotification : Notification
+    });
 
     // Format safe response with masked recipients
     const sanitizedNotifications = result.notifications.map((n) => ({
@@ -91,11 +98,13 @@ async function getNotifications(req, res, next) {
       provider: n.provider,
       sentAt: n.sentAt,
       failureReason: n.failureReason,
+      isDemo: isDemoMode,
       timestamp: n.timestamp
     }));
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       notifications: sanitizedNotifications,
       pagination: result.pagination
     });
@@ -119,7 +128,10 @@ async function getNotificationById(req, res, next) {
       });
     }
 
-    const notification = await notificationService.getNotificationById(id.trim());
+    const isDemoMode = await demoService.isDemoModeRequest(req);
+    const notification = await notificationService.getNotificationById(id.trim(), {
+      NotificationModel: isDemoMode ? DemoNotification : Notification
+    });
 
     if (!notification) {
       return res.status(404).json({
@@ -130,6 +142,7 @@ async function getNotificationById(req, res, next) {
 
     return res.status(200).json({
       success: true,
+      demoMode: isDemoMode,
       notification: {
         id: notification._id.toString(),
         alertId: notification.alertId,
@@ -141,6 +154,7 @@ async function getNotificationById(req, res, next) {
         provider: notification.provider,
         sentAt: notification.sentAt,
         failureReason: notification.failureReason,
+        isDemo: isDemoMode,
         timestamp: notification.timestamp
       }
     });

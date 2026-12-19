@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
 import DemoBadge from '../common/DemoBadge';
+import { useAlertContext } from '../../context/AlertContext';
 import api from '../../services/api';
 
 const SCENARIO_BADGE_MAP = {
@@ -30,7 +31,9 @@ function formatScenarioLabel(key, scenarios = []) {
  * - POST /api/simulation/tick
  */
 export default function SimulationControlPanel({ onSimulationUpdated }) {
+  const alertCtx = useAlertContext();
   const [scheduler, setScheduler] = useState(null);
+  const [demoShowcase, setDemoShowcase] = useState(null);
   const [stations, setStations] = useState([]);
   const [scenarios, setScenarios] = useState([]);
   const [selectedScenarios, setSelectedScenarios] = useState({});
@@ -39,6 +42,7 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
   const [feedback, setFeedback] = useState('');
   const [updatingNodeId, setUpdatingNodeId] = useState(null);
   const [isTickRunning, setIsTickRunning] = useState(false);
+  const [isDemoActionRunning, setIsDemoActionRunning] = useState(false);
 
   const loadSimulationStatus = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
@@ -51,6 +55,7 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
       }
 
       setScheduler(payload.scheduler || null);
+      setDemoShowcase(payload.demoShowcase || null);
       const nextStations = Array.isArray(payload.stations) ? payload.stations : [];
       setStations(nextStations);
       setScenarios(Array.isArray(payload.availableScenarios) ? payload.availableScenarios : []);
@@ -73,6 +78,16 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
     loadSimulationStatus(true);
   }, [loadSimulationStatus]);
 
+  const syncAllViews = async () => {
+    await loadSimulationStatus(false);
+    if (typeof alertCtx?.refreshAlerts === 'function') {
+      await alertCtx.refreshAlerts();
+    }
+    if (typeof onSimulationUpdated === 'function') {
+      await onSimulationUpdated();
+    }
+  };
+
   const handleApplyScenario = async (nodeId, scenarioOverride = null) => {
     const targetScenario = scenarioOverride || selectedScenarios[nodeId] || 'normal';
     setUpdatingNodeId(nodeId);
@@ -82,10 +97,7 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
     try {
       const res = await api.simulation.setScenario(nodeId, targetScenario, true);
       setFeedback(res?.message || `Updated scenario for ${nodeId} to ${targetScenario}.`);
-      await loadSimulationStatus(false);
-      if (typeof onSimulationUpdated === 'function') {
-        await onSimulationUpdated();
-      }
+      await syncAllViews();
     } catch (err) {
       setError(err.message || `Failed to update scenario for ${nodeId}.`);
     } finally {
@@ -104,14 +116,47 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
         res?.message ||
           `Generated simulated readings for ${res?.data?.generatedCount ?? stations.length} virtual station(s).`
       );
-      await loadSimulationStatus(false);
-      if (typeof onSimulationUpdated === 'function') {
-        await onSimulationUpdated();
-      }
+      await syncAllViews();
     } catch (err) {
       setError(err.message || 'Failed to trigger manual simulation tick.');
     } finally {
       setIsTickRunning(false);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    setIsDemoActionRunning(true);
+    setError('');
+    setFeedback('');
+    try {
+      const res = await api.simulation.resetDemo();
+      setFeedback(res?.message || 'Demo showcase reset cleanly (3 Green Safe stations, 1 Red Breach at NODE-03-KHAN-RIVER-DIV).');
+      await syncAllViews();
+    } catch (err) {
+      setError(err.message || 'Failed to reset demo showcase scenario.');
+    } finally {
+      setIsDemoActionRunning(false);
+    }
+  };
+
+  const handleToggleDemo = async () => {
+    const nextEnabled = !demoShowcase?.enabled;
+    setIsDemoActionRunning(true);
+    setError('');
+    setFeedback('');
+    try {
+      const res = await api.simulation.toggleDemo(nextEnabled);
+      setFeedback(
+        res?.message ||
+          (nextEnabled
+            ? 'Isolated Demo Showcase Mode enabled.'
+            : 'Demo Showcase Mode disabled (reading standard telemetry collections).')
+      );
+      await syncAllViews();
+    } catch (err) {
+      setError(err.message || 'Failed to toggle demo showcase mode.');
+    } finally {
+      setIsDemoActionRunning(false);
     }
   };
 
@@ -197,6 +242,48 @@ export default function SimulationControlPanel({ onSimulationUpdated }) {
           </button>
         </div>
       )}
+
+      {/* Isolated Demo Showcase Controls */}
+      <div className="p-4 rounded-xl bg-gradient-to-r from-[#F0FAFF] to-white border border-[#BAE6FD] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-900">Isolated Demo Showcase Mode</span>
+            <Badge variant={demoShowcase?.enabled ? 'caution' : 'neutral'} size="sm" dot>
+              {demoShowcase?.enabled ? 'Active (Isolated Collections)' : 'Standard Live Mode'}
+            </Badge>
+            {demoShowcase?.stationSummary && (
+              <span className="text-[11px] font-semibold text-slate-700">
+                · {demoShowcase.stationSummary.greenStations} Green Safe · {demoShowcase.stationSummary.redStations} Red Alert
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-600">
+            Uses separated <code className="bg-sky-100/70 px-1 rounded font-mono text-[10px]">demo_*</code> collections so automatic 30s ticks and showcase resets never overwrite production telemetry, alerts, or users.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleResetDemo}
+            isLoading={isDemoActionRunning}
+            disabled={loading || isTickRunning || Boolean(updatingNodeId)}
+            className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            Reset Demo (3 Green + 1 Red)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleToggleDemo}
+            disabled={loading || isTickRunning || isDemoActionRunning || Boolean(updatingNodeId)}
+            className="text-xs border-slate-300"
+          >
+            {demoShowcase?.enabled ? 'Exit Demo Mode' : 'Enable Demo Mode'}
+          </Button>
+        </div>
+      </div>
 
       {/* Scheduler Metrics Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

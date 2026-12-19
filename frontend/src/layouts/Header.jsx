@@ -64,7 +64,7 @@ export default function Header({ onToggleSidebar }) {
     let mounted = true;
     async function loadHeaderData() {
       try {
-        const nodesRes = await api.sensor.getNodes();
+        const nodesRes = await api.sensor.getNodes({ includeLatest: true });
         if (mounted && nodesRes && nodesRes.data) {
           setStations(nodesRes.data);
         }
@@ -190,7 +190,16 @@ export default function Header({ onToggleSidebar }) {
               >
                 All Stations (Global Overview)
               </button>
-              {stations.map((st) => (
+              {stations.map((st) => {
+                const stStatus = (st.latestReading?.overallStatus || st.overallStatus || 'Safe').toLowerCase();
+                const dotColor = st.status === 'Offline'
+                  ? 'bg-slate-400'
+                  : stStatus === 'unsafe'
+                  ? 'bg-rose-500'
+                  : stStatus === 'caution'
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500';
+                return (
                 <button
                   key={st.nodeId || st.id}
                   onClick={() => {
@@ -206,9 +215,10 @@ export default function Header({ onToggleSidebar }) {
                   }`}
                 >
                   <span className="truncate">{st.name || st.nodeId}</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 ml-2" />
+                  <span className={`w-2 h-2 rounded-full ${dotColor} shrink-0 ml-2`} />
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -252,14 +262,22 @@ export default function Header({ onToggleSidebar }) {
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-50">
                 {recentAlerts.length > 0 ? (
-                  recentAlerts.map((a) => (
-                    <div key={a._id} className="p-3.5 hover:bg-slate-50 transition-colors">
+                  recentAlerts.map((a) => {
+                    const isResolved = a.status === 'Resolved';
+                    const dotColor = isResolved ? 'bg-emerald-500' : 'bg-rose-500';
+                    return (
+                    <div key={a._id || a.id} className="p-3.5 hover:bg-slate-50 transition-colors">
                       <div className="flex items-start gap-2.5">
-                        <span className="w-2 h-2 rounded-full bg-rose-500 mt-1.5 shrink-0" />
+                        <span className={`w-2 h-2 rounded-full ${dotColor} mt-1.5 shrink-0`} />
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">
-                            {a.parameter.toUpperCase()} Limit Breach
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-slate-800 truncate">
+                              {(a.parameter || 'Water').toUpperCase()} Limit {isResolved ? 'Resolved' : 'Breach'}
+                            </p>
+                            <span className={`text-[10px] font-semibold ${isResolved ? 'text-emerald-700' : 'text-rose-600'}`}>
+                              {a.status || 'Active'}
+                            </span>
+                          </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
                             Measured value: <span className="font-mono font-medium text-slate-700">{a.value}</span> (Limit: <span className="font-mono">{a.thresholdLimit}</span>)
                           </p>
@@ -269,7 +287,8 @@ export default function Header({ onToggleSidebar }) {
                         </div>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="p-4 text-center text-xs text-slate-400">
                     No active threshold alerts. All parameters normal.

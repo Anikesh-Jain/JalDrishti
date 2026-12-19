@@ -47,13 +47,18 @@ function formatAlertMessage(alert) {
  * @param {Object} [reading] - Associated reading
  * @returns {Promise<Object|null>} Created notification record or null
  */
-async function handleNewAlert(alert, reading) {
+async function handleNewAlert(alert, reading, options = {}) {
   if (!alert || !alert._id) {
     return null;
   }
 
+  const NotificationModel = options.NotificationModel || Notification;
+  const eventTime = options.timestamp instanceof Date
+    ? options.timestamp
+    : (reading?.timestamp ? new Date(reading.timestamp) : new Date());
+
   // 1. Duplicate check: Ensure this Alert has not already been notified
-  const existingNotification = await Notification.findOne({ alertId: alert._id });
+  const existingNotification = await NotificationModel.findOne({ alertId: alert._id });
   if (existingNotification) {
     return existingNotification;
   }
@@ -67,7 +72,7 @@ async function handleNewAlert(alert, reading) {
 
   // If no recipient configured
   if (!recipient) {
-    const failedNotification = await Notification.create({
+    const failedNotification = await NotificationModel.create({
       alertId: alert._id,
       recipient: 'UNCONFIGURED',
       channel: 'SMS',
@@ -75,22 +80,37 @@ async function handleNewAlert(alert, reading) {
       deliveryStatus: 'Failed',
       failureReason: 'No SMS recipient phone number configured',
       provider: config.provider || 'mock',
-      timestamp: new Date()
+      timestamp: eventTime
     });
     return failedNotification;
+  }
+
+  // Demo isolation: record notification log cleanly without calling external paid SMS gateways
+  if (options.simulateDelivery) {
+    return await NotificationModel.create({
+      alertId: alert._id,
+      recipient,
+      channel: 'SMS',
+      message,
+      deliveryStatus: 'Sent',
+      gatewayResponseId: `demo_msg_${alert._id.toString().slice(-8)}`,
+      provider: 'demo-simulator',
+      sentAt: eventTime,
+      timestamp: eventTime
+    });
   }
 
   // 4. Create pending Notification record in MongoDB
   let notificationRecord;
   try {
-    notificationRecord = await Notification.create({
+    notificationRecord = await NotificationModel.create({
       alertId: alert._id,
       recipient,
       channel: 'SMS',
       message,
       deliveryStatus: 'Pending',
       provider: config.provider || 'mock',
-      timestamp: new Date()
+      timestamp: eventTime
     });
   } catch (dbErr) {
     console.error('[NotificationService] Failed to create Notification record:', dbErr.message);
@@ -143,7 +163,7 @@ async function handleNewAlert(alert, reading) {
  * @param {Object} [reading] - Associated Reading document
  * @returns {Promise<Array<Object>>} List of processed Notification documents
  */
-async function handleNewAlerts(createdAlerts = [], reading) {
+async function handleNewAlerts(createdAlerts = [], reading, options = {}) {
   if (!Array.isArray(createdAlerts) || createdAlerts.length === 0) {
     return [];
   }
@@ -151,7 +171,7 @@ async function handleNewAlerts(createdAlerts = [], reading) {
   const notifications = [];
   for (const alert of createdAlerts) {
     try {
-      const record = await handleNewAlert(alert, reading);
+      const record = await handleNewAlert(alert, reading, options);
       if (record) {
         notifications.push(record);
       }
@@ -171,6 +191,7 @@ async function handleNewAlerts(createdAlerts = [], reading) {
  * @returns {Promise<Object>}
  */
 async function getNotifications(filter = {}, options = {}) {
+  const NotificationModel = options.NotificationModel || Notification;
   const query = {};
   if (filter.alertId) query.alertId = filter.alertId;
   if (filter.deliveryStatus) query.deliveryStatus = filter.deliveryStatus;
@@ -181,13 +202,13 @@ async function getNotifications(filter = {}, options = {}) {
   const skip = (page - 1) * limit;
 
   const [notifications, total] = await Promise.all([
-    Notification.find(query)
+    NotificationModel.find(query)
       .sort({ timestamp: -1 })
       .skip(skip)
       .limit(limit)
       .populate('alertId', 'nodeId parameter value direction thresholdLimit severity status timestamp')
       .lean(),
-    Notification.countDocuments(query)
+    NotificationModel.countDocuments(query)
   ]);
 
   return {
@@ -206,8 +227,9 @@ async function getNotifications(filter = {}, options = {}) {
  * @param {string} id
  * @returns {Promise<Object|null>}
  */
-async function getNotificationById(id) {
-  return await Notification.findById(id)
+async function getNotificationById(id, options = {}) {
+  const NotificationModel = options.NotificationModel || Notification;
+  return await NotificationModel.findById(id)
     .populate('alertId', 'nodeId parameter value direction thresholdLimit severity status timestamp')
     .lean();
 }

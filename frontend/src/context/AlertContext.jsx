@@ -38,6 +38,7 @@ export function AlertProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [readAlertIds, setReadAlertIds] = useState(() => loadStoredReadIds(user));
   const [isDemo, setIsDemo] = useState(true);
+  const [backendDemoMode, setBackendDemoMode] = useState(false);
 
   // Reload read IDs when user switches or logs in/out
   useEffect(() => {
@@ -49,6 +50,7 @@ export function AlertProvider({ children }) {
     if (!user) {
       setAlerts(DEMO_ALERTS);
       setIsDemo(true);
+      setBackendDemoMode(false);
       setLoading(false);
       return;
     }
@@ -59,13 +61,16 @@ export function AlertProvider({ children }) {
       if (res?.data && Array.isArray(res.data)) {
         setAlerts(res.data);
         setIsDemo(false);
+        setBackendDemoMode(Boolean(res.demoMode));
       } else {
         setAlerts(DEMO_ALERTS);
         setIsDemo(true);
+        setBackendDemoMode(false);
       }
     } catch {
       setAlerts(DEMO_ALERTS);
       setIsDemo(true);
+      setBackendDemoMode(false);
     } finally {
       setLoading(false);
     }
@@ -150,6 +155,7 @@ export function AlertProvider({ children }) {
     readAlertIds,
     loading,
     isDemo,
+    backendDemoMode,
     refreshAlerts,
     markAlertAsRead,
     markAllAlertsAsRead,
@@ -162,6 +168,7 @@ export function AlertProvider({ children }) {
     readAlertIds,
     loading,
     isDemo,
+    backendDemoMode,
     refreshAlerts,
     markAlertAsRead,
     markAllAlertsAsRead,
