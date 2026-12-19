@@ -14,8 +14,9 @@ import api from '../services/api';
  * - Live backend API status pill
  * - Statutory public health advisory
  */
-export default function Footer() {
+export default function Footer({ theme = 'default' }) {
   const [apiOnline, setApiOnline] = useState(true);
+  const isAdminTheme = theme === 'admin';
 
   useEffect(() => {
     let mounted = true;
@@ -40,24 +41,36 @@ export default function Footer() {
   }, []);
 
   return (
-    <footer className="relative bg-gradient-to-b from-[#F0FAFF] via-white to-[#E0F7FF] text-[#475569] overflow-hidden border-t border-[#BAE6FD]">
+    <footer
+      className={`relative overflow-hidden border-t ${
+        isAdminTheme
+          ? 'bg-gradient-to-b from-[#F0FDF4] via-white to-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
+          : 'bg-gradient-to-b from-[#F0FAFF] via-white to-[#E0F7FF] text-[#475569] border-[#BAE6FD]'
+      }`}
+    >
       {/* Background Water Ripple Texture Overlay with visible pattern */}
       <div
-        className="absolute inset-0 opacity-20 pointer-events-none bg-cover bg-center mix-blend-multiply"
+        className="absolute inset-0 opacity-15 pointer-events-none bg-cover bg-center mix-blend-multiply"
         style={{ backgroundImage: `url('/images/footer-water.jpg')` }}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#E0F7FF]/40 via-transparent to-white/40 pointer-events-none" />
+      <div
+        className={`absolute inset-0 pointer-events-none bg-gradient-to-t ${
+          isAdminTheme
+            ? 'from-[#DCFCE7]/50 via-transparent to-white/40'
+            : 'from-[#E0F7FF]/40 via-transparent to-white/40'
+        }`}
+      />
 
       {/* Main Content Container */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8 pb-10 border-b border-[#BAE6FD]">
+        <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8 pb-10 border-b ${isAdminTheme ? 'border-[#BBF7D0]' : 'border-[#BAE6FD]'}`}>
           {/* Brand Col (2 cols wide) */}
           <div className="lg:col-span-2 space-y-4">
             <BrandLogoLink size={40} dark={false} tagline={true} />
-            <p className="text-xs text-[#475569] leading-relaxed max-w-sm">
+            <p className={`text-xs leading-relaxed max-w-sm ${isAdminTheme ? 'text-[#166534]' : 'text-[#475569]'}`}>
               Continuous software-simulated multi-parameter water quality monitoring and automated early warning system. Empowering communities with transparent safety telemetry.
             </p>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-[#BAE6FD] text-[11px] text-[#334155] shadow-xs">
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 text-[11px] shadow-xs border ${isAdminTheme ? 'border-[#BBF7D0] text-[#14532D]' : 'border-[#BAE6FD] text-[#334155]'}`}>
               <span className={`w-2 h-2 rounded-full ${apiOnline ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
               <span>System Status: <strong className={apiOnline ? 'text-emerald-700' : 'text-rose-600'}>{apiOnline ? 'API Online' : 'API Degraded'}</strong></span>
             </div>

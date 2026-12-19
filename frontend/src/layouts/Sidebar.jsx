@@ -13,11 +13,12 @@ import Logo, { BrandLogoLink } from '../components/common/Logo';
  * - Navigation links: Dashboard, Water Quality, Live Map, Alerts (badge), Reports, Image Screening, Devices, Users (Admin only), Settings
  * - Role-aware visibility and active link styling
  */
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({ isOpen, onClose, theme = 'default' }) {
   const { user } = useAuth();
   const { unreadCount } = useAlertContext();
   const location = useLocation();
   const isAdmin = user?.role === 'Admin';
+  const isAdminTheme = theme === 'admin';
 
   // Admin-only navigation items (strictly hidden for Citizens)
   const adminNavItems = isAdmin
@@ -179,12 +180,24 @@ export default function Sidebar({ isOpen, onClose }) {
         onClick={onClose}
         className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
           active
-            ? 'bg-[#0284C7] text-white shadow-md shadow-[#0284C7]/20 font-semibold'
+            ? isAdminTheme
+              ? 'bg-[#16A34A] text-white shadow-md shadow-[#16A34A]/20 font-semibold'
+              : 'bg-[#0284C7] text-white shadow-md shadow-[#0284C7]/20 font-semibold'
+            : isAdminTheme
+            ? 'text-[#14532D] hover:text-[#15803D] hover:bg-white/75'
             : 'text-[#475569] hover:text-[#0284C7] hover:bg-white/70'
         }`}
       >
         <div className="flex items-center gap-3.5">
-          <span className={`${active ? 'text-white' : 'text-[#0284C7] group-hover:text-[#0284C7]'}`}>
+          <span
+            className={
+              active
+                ? 'text-white'
+                : isAdminTheme
+                ? 'text-[#16A34A] group-hover:text-[#15803D]'
+                : 'text-[#0284C7] group-hover:text-[#0284C7]'
+            }
+          >
             {item.icon}
           </span>
           <span>{item.name}</span>
@@ -213,20 +226,34 @@ export default function Sidebar({ isOpen, onClose }) {
         />
       )}
 
-      {/* Persistent Left Sidebar with Pale Water Blue Glassmorphism */}
+      {/* Persistent Left Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-[#E5F6FF]/92 md:bg-[#E5F6FF]/88 backdrop-blur-md text-[#334155] flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 backdrop-blur-md flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
-        } border-r border-[#BAE6FD] shadow-xs`}
+        } ${
+          isAdminTheme
+            ? 'bg-[#DCFCE7]/95 text-[#14532D] border-r border-[#BBF7D0]'
+            : 'bg-[#E5F6FF]/92 md:bg-[#E5F6FF]/88 text-[#334155] border-r border-[#BAE6FD]'
+        } shadow-xs`}
         aria-label="Sidebar navigation"
       >
         {/* Brand Header */}
-        <div className="h-20 flex items-center px-6 border-b border-[#BAE6FD]/80 justify-between bg-[#E5F6FF]/60">
+        <div
+          className={`h-20 flex items-center px-6 justify-between border-b ${
+            isAdminTheme
+              ? 'border-[#BBF7D0] bg-[#DCFCE7]/80'
+              : 'border-[#BAE6FD]/80 bg-[#E5F6FF]/60'
+          }`}
+        >
           <BrandLogoLink size={36} dark={false} tagline={true} onClick={onClose} />
           {/* Close button on mobile */}
           <button
             onClick={onClose}
-            className="md:hidden text-[#475569] hover:text-[#0284C7] p-1 rounded-md"
+            className={`md:hidden p-1 rounded-md ${
+              isAdminTheme
+                ? 'text-[#14532D] hover:text-[#16A34A]'
+                : 'text-[#475569] hover:text-[#0284C7]'
+            }`}
             aria-label="Close sidebar"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -236,10 +263,10 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* Navigation List */}
-        <nav className="flex-1 py-5 px-3 space-y-5 overflow-y-auto water-scrollbar">
+        <nav className={`flex-1 py-5 px-3 space-y-5 overflow-y-auto ${isAdminTheme ? 'admin-scrollbar' : 'water-scrollbar'}`}>
           {isAdmin && adminNavItems.length > 0 && (
             <div className="space-y-1">
-              <p className="px-3.5 text-[10px] font-bold uppercase tracking-wider text-[#0369A1]">
+              <p className={`px-3.5 text-[10px] font-bold uppercase tracking-wider ${isAdminTheme ? 'text-[#15803D]' : 'text-[#0369A1]'}`}>
                 Admin Portal
               </p>
               <div className="space-y-1">
@@ -250,7 +277,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
           <div className="space-y-1">
             {isAdmin && (
-              <p className="px-3.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <p className={`px-3.5 text-[10px] font-bold uppercase tracking-wider ${isAdminTheme ? 'text-[#166534]/80' : 'text-[#64748B]'}`}>
                 Monitoring
               </p>
             )}
@@ -261,19 +288,26 @@ export default function Sidebar({ isOpen, onClose }) {
         </nav>
 
         {/* Bottom User Role Status Pill */}
-        <div className="p-4 border-t border-[#BAE6FD] bg-[#E5F6FF]/95">
-          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/70 border border-[#BAE6FD] shadow-xs">
+        <div className={`p-4 border-t ${isAdminTheme ? 'border-[#BBF7D0] bg-[#DCFCE7]' : 'border-[#BAE6FD] bg-[#E5F6FF]/95'}`}>
+          <div className={`flex items-center justify-between px-3 py-2 rounded-xl bg-white/80 shadow-xs border ${isAdminTheme ? 'border-[#BBF7D0]' : 'border-[#BAE6FD]'}`}>
             <div className="flex items-center gap-2.5">
               <div
                 className={`w-2.5 h-2.5 rounded-full ${
-                  isAdmin ? 'bg-[#0284C7] animate-pulse' : 'bg-emerald-500'
+                  isAdmin
+                    ? isAdminTheme
+                      ? 'bg-[#16A34A] animate-pulse'
+                      : 'bg-[#0284C7] animate-pulse'
+                    : 'bg-emerald-500'
                 }`}
               />
-              <span className="text-xs text-[#475569]">
-                Mode: <strong className="text-[#0284C7]">{isAdmin ? 'Administrator' : 'Citizen'}</strong>
+              <span className={`text-xs ${isAdminTheme ? 'text-[#14532D]' : 'text-[#475569]'}`}>
+                Mode:{' '}
+                <strong className={isAdminTheme ? 'text-[#15803D]' : 'text-[#0284C7]'}>
+                  {isAdmin ? 'Administrator' : 'Citizen'}
+                </strong>
               </span>
             </div>
-            <span className="text-[10px] text-[#475569] uppercase tracking-wider font-medium">
+            <span className={`text-[10px] uppercase tracking-wider font-medium ${isAdminTheme ? 'text-[#166534]' : 'text-[#475569]'}`}>
               v1.0
             </span>
           </div>

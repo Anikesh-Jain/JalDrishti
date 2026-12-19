@@ -208,3 +208,157 @@
     @apply focus:outline-none focus:ring-2 focus:ring-[#0EA5E9] focus:ring-offset-2;
   }
 }
+
+/* ==========================================================================
+   SCOPED ADMIN PORTAL — LIGHT GREEN THEME
+   Strictly scoped to .admin-portal-theme (applied ONLY by AdminLayout).
+   Does NOT affect Citizen Portal, HomePage, LoginPage, or global styles.
+   Red/amber/emerald water-quality & alert status indicators are preserved.
+   ========================================================================== */
+.admin-portal-theme {
+  --admin-bg: #F0FDF4;
+  --admin-card: #FFFFFF;
+  --admin-mint: #DCFCE7;
+  --admin-border: #BBF7D0;
+  --admin-primary: #16A34A;
+  --admin-primary-hover: #15803D;
+  --admin-text: #14532D;
+  --admin-text-muted: #166534;
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+}
+
+.admin-portal-theme h1,
+.admin-portal-theme h2,
+.admin-portal-theme h3,
+.admin-portal-theme h4 {
+  color: #14532D;
+}
+
+/* Custom mint scrollbars inside Admin Portal */
+.admin-portal-theme ::-webkit-scrollbar-thumb,
+.admin-portal-theme .admin-scrollbar::-webkit-scrollbar-thumb {
+  background: #86EFAC;
+  border-radius: 9999px;
+}
+.admin-portal-theme ::-webkit-scrollbar-thumb:hover,
+.admin-portal-theme .admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #4ADE80;
+}
+
+/* Soft green borders replacing blue/cyan borders inside Admin Portal */
+.admin-portal-theme [class*="border-[#BAE6FD]"],
+.admin-portal-theme [class*="border-[#7DD3FC]"],
+.admin-portal-theme .border-cyan-200,
+.admin-portal-theme .border-cyan-300,
+.admin-portal-theme .border-cyan-400,
+.admin-portal-theme .border-sky-200,
+.admin-portal-theme .border-sky-300 {
+  border-color: #BBF7D0 !important;
+}
+
+.admin-portal-theme .border-cyan-500,
+.admin-portal-theme .border-cyan-600,
+.admin-portal-theme .border-brand-500,
+.admin-portal-theme .border-brand-600 {
+  border-color: #16A34A !important;
+}
+
+.admin-portal-theme .hover\:border-cyan-400:hover,
+.admin-portal-theme .hover\:border-cyan-500:hover {
+  border-color: #16A34A !important;
+}
+
+/* Mint surfaces replacing light blue surfaces inside Admin Portal */
+.admin-portal-theme [class*="bg-[#F0FAFF]"],
+.admin-portal-theme [class*="bg-[#E5F6FF]"],
+.admin-portal-theme [class*="bg-[#E0F7FF]"],
+.admin-portal-theme .bg-cyan-50,
+.admin-portal-theme .bg-sky-50,
+.admin-portal-theme .bg-sky-100 {
+  background-color: #ECFDF5 !important;
+}
+
+.admin-portal-theme .from-\[\#F0FAFF\] {
+  --tw-gradient-from: #DCFCE7 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(220 252 231 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+/* Cards get subtle mint border elevation inside main content */
+.admin-portal-theme main .bg-white.rounded-2xl.border-slate-200,
+.admin-portal-theme main .bg-white.rounded-2xl.border-slate-200\/90,
+.admin-portal-theme main .bg-white.rounded-2xl.border-slate-200\/80,
+.admin-portal-theme main .bg-white.rounded-xl.border-slate-200 {
+  border-color: #BBF7D0 !important;
+  box-shadow: 0 1px 3px rgba(20, 83, 45, 0.06), 0 1px 2px rgba(20, 83, 45, 0.04);
+}
+
+/* Primary action buttons and active tabs use #16A34A */
+.admin-portal-theme [class*="bg-[#0284C7]"],
+.admin-portal-theme .bg-cyan-600,
+.admin-portal-theme .bg-brand-600 {
+  background-color: #16A34A !important;
+  color: #FFFFFF !important;
+}
+
+.admin-portal-theme [class*="hover:bg-[#0369A1]"]:hover,
+.admin-portal-theme .hover\:bg-cyan-700:hover,
+.admin-portal-theme .hover\:bg-brand-700:hover {
+  background-color: #15803D !important;
+}
+
+.admin-portal-theme .hover\:bg-cyan-100:hover {
+  background-color: #DCFCE7 !important;
+}
+
+/* Accent text & icons */
+.admin-portal-theme [class*="text-[#0284C7]"],
+.admin-portal-theme [class*="text-[#0369A1]"],
+.admin-portal-theme .text-cyan-600,
+.admin-portal-theme .text-cyan-700,
+.admin-portal-theme .text-cyan-800,
+.admin-portal-theme .text-sky-700,
+.admin-portal-theme .text-sky-800,
+.admin-portal-theme .text-sky-900,
+.admin-portal-theme .text-sky-950,
+.admin-portal-theme .text-brand-600,
+.admin-portal-theme .text-brand-700 {
+  color: #15803D !important;
+}
+
+.admin-portal-theme .group:hover .group-hover\:text-cyan-700,
+.admin-portal-theme .hover\:text-cyan-700:hover,
+.admin-portal-theme .hover\:text-cyan-800:hover,
+.admin-portal-theme .hover\:text-\[\#0284C7\]:hover {
+  color: #16A34A !important;
+}
+
+/* Form focus rings */
+.admin-portal-theme input:focus,
+.admin-portal-theme select:focus,
+.admin-portal-theme textarea:focus {
+  border-color: #16A34A !important;
+  --tw-ring-color: rgba(22, 163, 74, 0.35) !important;
+}
+
+/* Tables inside Admin Portal */
+.admin-portal-theme table thead {
+  background-color: #DCFCE7;
+  color: #14532D;
+}
+
+.admin-portal-theme table thead th {
+  color: #14532D;
+}
+
+.admin-portal-theme table tbody tr:hover {
+  background-color: #F0FDF4 !important;
+}
+
+/* Notifications & Header dropdown accents */
+.admin-portal-theme header [aria-label="View notifications"]:hover,
+.admin-portal-theme header [aria-label="User profile menu"]:hover {
+  background-color: #DCFCE7 !important;
+  color: #14532D !important;
+}

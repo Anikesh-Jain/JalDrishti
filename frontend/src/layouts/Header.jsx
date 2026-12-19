@@ -15,11 +15,12 @@ import { MapPinIcon, EyeIcon, ShieldCheckIcon, UsersIcon } from '../components/c
  * - Date display & "[● Live Data]" badge
  * - User avatar pill with Name, Role badge ("Administrator"/"Citizen"), and functional dropdown
  */
-export default function Header({ onToggleSidebar }) {
+export default function Header({ onToggleSidebar, theme = 'default' }) {
   const { user, logout } = useAuth();
   const { unreadCount, recentAlerts } = useAlertContext();
   const navigate = useNavigate();
   const location = useLocation();
+  const isAdminTheme = theme === 'admin';
   const [currentTime, setCurrentTime] = useState('');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -113,12 +114,22 @@ export default function Header({ onToggleSidebar }) {
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   return (
-    <header className="h-16 bg-white/95 backdrop-blur-md border-b border-[#BAE6FD] sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between shadow-xs">
+    <header
+      className={`h-16 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between shadow-xs border-b ${
+        isAdminTheme
+          ? 'bg-white/95 border-[#BBF7D0]'
+          : 'bg-white/95 border-[#BAE6FD]'
+      }`}
+    >
       {/* Left: Mobile hamburger & Search input */}
       <div className="flex items-center gap-3 flex-1 min-w-0 max-w-md">
         <button
           onClick={onToggleSidebar}
-          className="md:hidden p-2 rounded-lg text-[#547181] hover:text-[#163344] hover:bg-[#F0FAFF] focus:outline-none"
+          className={`md:hidden p-2 rounded-lg focus:outline-none ${
+            isAdminTheme
+              ? 'text-[#166534] hover:text-[#14532D] hover:bg-[#DCFCE7]'
+              : 'text-[#547181] hover:text-[#163344] hover:bg-[#F0FAFF]'
+          }`}
           aria-label="Toggle navigation menu"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -126,9 +137,9 @@ export default function Header({ onToggleSidebar }) {
           </svg>
         </button>
 
-        {/* Search input matching reference */}
+        {/* Search input */}
         <form onSubmit={handleSearchSubmit} className="relative w-full hidden sm:block">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#547181]/60">
+          <div className={`absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ${isAdminTheme ? 'text-[#166534]/60' : 'text-[#547181]/60'}`}>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -138,7 +149,11 @@ export default function Header({ onToggleSidebar }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search stations, locations..."
-            className="w-full pl-10 pr-4 py-2 text-xs bg-[#F0FAFF] border border-[#BAE6FD] rounded-xl text-[#163344] placeholder-[#547181]/60 focus:outline-none focus:ring-1 focus:ring-[#0EA5E9] focus:bg-white transition-all"
+            className={`w-full pl-10 pr-4 py-2 text-xs rounded-xl focus:outline-none focus:bg-white transition-all border ${
+              isAdminTheme
+                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#14532D] placeholder-[#166534]/60 focus:ring-1 focus:ring-[#16A34A]'
+                : 'bg-[#F0FAFF] border-[#BAE6FD] text-[#163344] placeholder-[#547181]/60 focus:ring-1 focus:ring-[#0EA5E9]'
+            }`}
           />
         </form>
       </div>
@@ -150,7 +165,11 @@ export default function Header({ onToggleSidebar }) {
           <Link
             to="/admin"
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-              location.pathname.startsWith('/admin')
+              isAdminTheme
+                ? location.pathname.startsWith('/admin')
+                  ? 'bg-[#16A34A] text-white border-[#16A34A] shadow-xs'
+                  : 'bg-[#DCFCE7] text-[#14532D] border-[#BBF7D0] hover:bg-[#16A34A] hover:text-white hover:border-[#16A34A]'
+                : location.pathname.startsWith('/admin')
                 ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-xs'
                 : 'bg-[#E5F6FF] text-[#0369A1] border-[#7DD3FC] hover:bg-[#0284C7] hover:text-white hover:border-[#0284C7]'
             }`}
@@ -164,9 +183,13 @@ export default function Header({ onToggleSidebar }) {
         <div className="relative hidden lg:block" ref={stationRef}>
           <button
             onClick={() => setIsStationOpen(!isStationOpen)}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-[#163344] bg-[#F0FAFF] hover:bg-[#E0F7FF] border border-[#BAE6FD] rounded-xl transition-colors"
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold border rounded-xl transition-colors ${
+              isAdminTheme
+                ? 'text-[#14532D] bg-[#F0FDF4] hover:bg-[#DCFCE7] border-[#BBF7D0]'
+                : 'text-[#163344] bg-[#F0FAFF] hover:bg-[#E0F7FF] border-[#BAE6FD]'
+            }`}
           >
-            <MapPinIcon className="w-3.5 h-3.5 text-[#0284C7]" />
+            <MapPinIcon className={`w-3.5 h-3.5 ${isAdminTheme ? 'text-[#16A34A]' : 'text-[#0284C7]'}`} />
             <span>{selectedStation}</span>
             <svg className="w-3.5 h-3.5 text-[#547181]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
@@ -308,7 +331,13 @@ export default function Header({ onToggleSidebar }) {
             aria-label="User profile menu"
           >
             {/* Avatar Circle with Initial */}
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#0284C7] to-[#38BDF8] text-white font-bold flex items-center justify-center text-sm shadow-sm shadow-[#0284C7]/20 ring-2 ring-[#BAE6FD]/60 select-none">
+            <div
+              className={`w-9 h-9 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-sm ring-2 select-none ${
+                isAdminTheme
+                  ? 'bg-gradient-to-br from-[#16A34A] to-[#22C55E] shadow-[#16A34A]/20 ring-[#BBF7D0]'
+                  : 'bg-gradient-to-br from-[#0284C7] to-[#38BDF8] shadow-[#0284C7]/20 ring-[#BAE6FD]/60'
+              }`}
+            >
               <span className="text-white drop-shadow-xs select-none font-semibold">{userInitial}</span>
             </div>
 
